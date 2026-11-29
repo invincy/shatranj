@@ -1,0 +1,17 @@
+{
+  "vertices": 31432,
+  "bones": 14,
+  "walk_stance_drift": 2.6656007498500226e-07,
+  "walk_stance_height_error": 1.184344291693673e-06,
+  "walk_swing_lift": 0.07150692522525787,
+  "mesh_floor_minimum": -1.1622905731201172e-06,
+  "attack_tip_at_contact": [
+    0.10698127001523972,
+    -1.4690622091293335,
+    0.9529091119766235
+  ],
+  "weapon_length_variation": 5.062418702017624e-07,
+  "weights": "normalized",
+  "walk_loop": "continuous",
+  "attack_recovery": "pass"
+}
