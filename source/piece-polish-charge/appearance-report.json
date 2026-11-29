@@ -1,0 +1,86 @@
+{
+  "pyada_stone": {
+    "vertices_before": 31432,
+    "vertices_after": 31432,
+    "clips": [
+      "idle",
+      "walk",
+      "attack",
+      "threat",
+      "defeat",
+      "victory"
+    ]
+  },
+  "haathi_stone": {
+    "vertices_before": 85799,
+    "vertices_after": 85799,
+    "clips": [
+      "idle",
+      "walk",
+      "attack",
+      "threat",
+      "defeat",
+      "victory"
+    ]
+  },
+  "ghoda": {
+    "vertices_before": 65394,
+    "vertices_after": 65394,
+    "clips": [
+      "idle",
+      "walk",
+      "attack",
+      "threat",
+      "defeat",
+      "victory"
+    ]
+  },
+  "oont": {
+    "vertices_before": 67674,
+    "vertices_after": 67674,
+    "clips": [
+      "idle",
+      "walk",
+      "attack",
+      "threat",
+      "defeat",
+      "victory"
+    ]
+  },
+  "rani": {
+    "vertices_before": 44546,
+    "vertices_after": 47102,
+    "clips": [
+      "idle",
+      "walk",
+      "attack",
+      "threat",
+      "defeat",
+      "victory"
+    ]
+  },
+  "raja": {
+    "vertices_before": 45231,
+    "vertices_after": 45951,
+    "clips": [
+      "idle",
+      "walk",
+      "attack",
+      "threat",
+      "defeat",
+      "victory"
+    ]
+  },
+  "raja_mughal": {
+    "vertices_before": 45210,
+    "vertices_after": 45930,
+    "clips": [
+      "idle",
+      "walk",
+      "attack",
+      "threat",
+      "defeat",
+      "victory"
+    ]
+  }
+}
