@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';import vm from 'node:vm';
+const handlers={},elements={};let reloads=0,appended=0;
+const button={addEventListener:(n,f)=>handlers['button:'+n]=f};
+const panel={style:{},setAttribute(){},querySelector:s=>s==='button'?button:(elements[s]??={})};
+const context={document:{getElementById:()=>({addEventListener:(n,f)=>handlers[n]=f}),createElement:()=>panel,body:{append(){appended++;}}},sessionStorage:{getItem:()=> 'saved-room'},location:{reload(){reloads++;}}};
+vm.runInNewContext(fs.readFileSync('webapp/graphics-recovery.js','utf8'),context);
+let prevented=0;handlers.webglcontextlost({preventDefault(){prevented++;}});handlers.webglcontextlost({preventDefault(){prevented++;}});
+assert.equal(prevented,2);assert.equal(appended,1);assert.equal(reloads,0);assert.match(elements['#graphics-recovery-message'].textContent,/room seat are saved/);
+handlers['button:click']();assert.equal(reloads,1);
+console.log('PASS context loss shows one recovery panel, preserves room explanation, and never automatically reloads');

@@ -46,6 +46,6 @@ function apply(action,body,room,now=Date.now()){
 }
 function view(room,token,now=Date.now()){
  const side=equal(room.white,hash(token))?'w':'b';
- return {side,moves:room.moves,revision:room.moves.length,status:room.status,expiresAt:room.expiresAt,joined:!!room.black,friendOnline:now-room[side==='w'?'seenBlack':'seenWhite']<45000,reason:room.reason||''};
+ return {code:room.code||'',side,moves:room.moves,revision:room.moves.length,status:room.status,expiresAt:room.expiresAt,joined:!!room.black,friendOnline:now-room[side==='w'?'seenBlack':'seenWhite']<45000,reason:room.reason||''};
 }
 module.exports={apply,view,hash,fail};

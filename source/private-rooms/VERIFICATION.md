@@ -20,3 +20,12 @@ Verified:
 No actual two-phone network test has been performed. Background browser throttling can delay animations; polling catches up upon return. Do not interpret first-release verification as a load test.
 
 To deploy server from online/: npm ci --prefix functions; firebase deploy --only functions:shatranj-rooms --project life-by-adichimp --config firebase.json. Never deploy or delete unrelated codebases.
+
+
+## Six-character codes and graphics recovery
+
+Rooms now show six unambiguous uppercase letters/digits. Join by code accepts lowercase and spaces/hyphens. Codes map to the existing invite mechanism, with the same two-seat authentication and 12-hour expiry. Mapping creation is atomic with the room, collisions never overwrite active codes, and creation retries retain the same code. Existing rooms can obtain a code through an authenticated request. Code lookups are limited to 30 per IP per 10 minutes; mapping documents cannot be read directly by unauthenticated clients. Cleanup includes expired mappings. Codes are invitations, not private seat credentials; share only with the intended opponent.
+
+The active room ID is remembered in session storage; the existing local seat credentials remain in local storage. Reloading the same tab automatically reconnects once Godot reaches home. Exiting the match intentionally clears the auto-resume marker. Runtime webglcontextlost now shows one HTML recovery screen, preserving the saved seat and explaining explicit reload. This handler never reloads automatically. It does not prevent the OS/browser from reclaiming GPU memory, and a physical Android background/resume reproduction remains outstanding.
+
+Verification: seven server/client tests passed; live code create/retry/lowercase lookup/invalid input/join/move and denied direct mapping read passed; synthetic context-loss handler test confirmed one panel and no automatic reload; startup/PWA tests passed. The actual room dialog created a code and recovered it on reload in the in-app browser, with a 390×844 layout check. Chrome UI testing was interrupted by browser automation timeout at an update confirmation; the independent dialog test completed. No claim of fixing the phone's underlying GPU failure is made.

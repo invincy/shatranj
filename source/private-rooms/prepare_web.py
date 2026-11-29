@@ -111,7 +111,7 @@ assert all(p.stat().st_size<=25*1024*1024 for p in DEST.iterdir() if p.is_file()
 print(f'Game data: {len(pack_bytes)/1048576:.1f} MB in {len(pack_parts)} chunks; all hosted files below 25 MiB')
 
 shutil.copy2(ROOT/'webapp/computer.js',DEST/'computer.js')
-for name in ['online.js','online.css']:shutil.copy2(ROOT/'webapp'/name,DEST/name)
+for name in ['online.js','online.css','graphics-recovery.js']:shutil.copy2(ROOT/'webapp'/name,DEST/name)
 shutil.copy2(ROOT/'webapp/startup-recovery.js',DEST/'startup-recovery.js')
 shutil.copytree(ROOT/'webapp/stockfish',DEST/'stockfish',dirs_exist_ok=True)
 
@@ -123,7 +123,7 @@ for name in ['install.js','install.css','icon.svg','app-icon-192.png','app-icon-
 manifest={'id':'./','name':'Shatranj — Royal Battlefield','short_name':'Shatranj','description':'Indian-inspired 3D chess with living armies and interactive lessons.','start_url':'./','scope':'./','display':'standalone','background_color':'#0b171b','theme_color':'#102628','icons':[{'src':f'app-icon-{size}.png','sizes':f'{size}x{size}','type':'image/png','purpose':'any'} for size in [192,512]]}
 (DEST/'manifest.webmanifest').write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf-8')
 html=(DEST/'index.html').read_text(encoding='utf-8')
-html=html.replace('</head>','<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#102628"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Shatranj"><link rel="stylesheet" href="install.css"><script defer src="install.js"></script><script defer src="computer.js"></script><link rel="stylesheet" href="online.css"><script defer src="online.js"></script></head>',1)
+html=html.replace('</head>','<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#102628"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Shatranj"><link rel="stylesheet" href="install.css"><script defer src="install.js"></script><script defer src="computer.js"></script><link rel="stylesheet" href="online.css"><script defer src="online.js"></script><script defer src="graphics-recovery.js"></script></head>',1)
 html=html.replace('href="index.icon.png"','href="app-icon-192.png"').replace('href="index.apple-touch-icon.png"','href="app-icon-180.png"')
 (DEST/'index.html').write_text(html,encoding='utf-8')
 assets=sorted(p.name for p in DEST.iterdir() if p.is_file() and p.name not in ['sw.js','README.md','.nojekyll'] and not p.name.startswith('.'))
