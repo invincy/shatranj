@@ -1,0 +1,13 @@
+{
+  "wrist_error": 4.0171430902597736e-07,
+  "clips": [
+    "idle",
+    "walk",
+    "attack",
+    "threat",
+    "defeat",
+    "victory"
+  ],
+  "vertices": 57902,
+  "sculpted_head_preserved": true
+}
