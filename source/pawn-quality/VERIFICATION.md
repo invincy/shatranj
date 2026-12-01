@@ -1,7 +1,0 @@
-# Pawn quality pass — 2026-11-29
-
-Refined the existing Pawn rather than replacing its rig. Broader and slightly shorter facial proportions, separated chest armour plates with small rivets, reinforced coat seams, waist sash and folded tail, continuous leather spear grip and an inner shield rim. Dedicated muted saffron/emerald coat and steel palettes. Subtle idle motion and stronger shield guard in the existing spear thrust.
-
-Geometry: 31,432 vertices versus 30,078 previously (+4.5%); same 14 bones. Low-detail rivets and continuous grip wrap keep the extra geometry bounded. Editable source remains in blender/pyada_stone.blend. Previous GLB, blend and refinement script preserved locally in builds/pawn-quality-review/.
-
-Blender validation passed normalized weights, planted-foot walk with negligible measured drift, ground contact, continuous walk loop, fixed weapon length, correct thrust height/reach and recovery. Godot infantry tests passed paint/roughness import, feet/hand rig, turning support, walk/root synchronization, spear contact, skip and undo. Headless test shutdown reports leftover objects/resources; all behavioral assertions pass. Rendered close-up front, attack pose, phone tutorial and match previews reviewed. Browser export, PWA and home-loader checks passed. Physical-phone frame rate and human audio review not performed; narration recordings and runtime speed unchanged.
