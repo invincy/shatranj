@@ -10,7 +10,7 @@ same-day `Shatranj-Animated-Playtest.zip` export, not the latest Pages binary.
 
 - Both pawn courts: the existing narrow, disconnected spear component is
   identified from indexed geometry and original weights; its vertices follow
-  the existing hand bone instead of the upper-arm bone. The real model apex
+  the existing hand bone instead of the upper-arm bone. A falloff reweights the actual grasping fingers and hand to follow the shaft without dragging the lower clothing. The real model apex
   supplies the presentation contact point. Low clothing/boot vertices wrongly
   influenced by the weapon arm are attached to body/leg/shin/foot instead.
 - Both elephants: remove front-foot influence on the distal trunk; blend
@@ -42,7 +42,7 @@ Godot 4.7.2; earlier same-day compiled pack extracted locally:
 
 - `godot --headless --main-pack old.pck --script /absolute/path/test_rig_repair.gd`:
   four asset tests pass. Green/orange pawns: 520/378 spear vertices reassigned;
-  118/83 lower contaminated vertices repaired. Green/orange elephant:
+  118/83 lower contaminated vertices repaired, and 761/1,167 grip/sleeve transition vertices reassigned. Green/orange elephant:
   301 distal trunk and 3,481 rear vertices corrected each. Tested index and
   UV preservation, normalized skin weights, original materials, forward-facing
   spear tip during the existing capture clip, and no front-foot weight
@@ -55,6 +55,8 @@ Godot 4.7.2; earlier same-day compiled pack extracted locally:
   camera toggle on/off. This does not prove that the new framing helper has
   been integrated into the current Pages build.
 - Integration anchors were tested against the stored Nov 29 main.gd snapshot; the patched script also compiled against the archived Godot dependencies.
+
+A Blender Cycles comparison of the green pawn capture midpoint and elephant idle model (exported from the repaired Godot scenes) was visually inspected locally. The spear now leads with the point and the grasp follows; the elephant rear profile is raised. Full capture motion on the latest assets is not visually signed off.
 
 ## Release gate (not yet passed)
 

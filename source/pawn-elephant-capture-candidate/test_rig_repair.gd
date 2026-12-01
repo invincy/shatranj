@@ -31,7 +31,7 @@ func run():
 			for j in 4:sum+=w[i*4+j]
 			assert(absf(sum-1.0)<.01,role+" normalized weights")
 		if role.ends_with("pyada"):
-			assert(report.spear_vertices>300 and report.skirt_vertices>0)
+			assert(report.spear_vertices>300 and report.skirt_vertices>0 and report.grip_vertices>0)
 			# Verify the spear head, not the shaft base, points forward in
 			# the existing animated capture at its midpoint.
 			var apex=Vector3.ZERO

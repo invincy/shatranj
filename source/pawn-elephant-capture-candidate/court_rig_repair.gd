@@ -70,7 +70,7 @@ static func repair(node: MeshInstance3D, role: String) -> Dictionary:
 	var src: ArrayMesh = node.mesh
 	if src.get_blend_shape_count() != 0: return {}
 	var dst := ArrayMesh.new()
-	var report := {"spear_vertices":0,"skirt_vertices":0,"trunk_vertices":0,"rear_vertices":0}
+	var report := {"spear_vertices":0,"skirt_vertices":0,"trunk_vertices":0,"rear_vertices":0,"grip_vertices":0}
 	var body := _binding(node.skin,"body")
 	var hand := _binding(node.skin,"hand_r")
 	var weapon := _binding(node.skin,"weapon")
@@ -106,12 +106,33 @@ static func repair(node: MeshInstance3D, role: String) -> Dictionary:
 			if spear.is_empty(): return {}
 			var spear_set: Dictionary = {}
 			var apex := v[spear[0]]
+			var heel := apex
 			for i in spear:
 				spear_set[i]=true
 				if v[i].y>apex.y:apex=v[i]
+				if v[i].y<heel.y:heel=v[i]
 				_set_weights(b,w,i,stride,hand)
 				report.spear_vertices+=1
 			report["spear_tip"]=apex
+			# Fingertips and the grip must follow the same hand as the spear.
+			# The original sculpt weights the grasped hand to the upper arm.
+			# Preserve neighboring sleeve weights with a radial falloff.
+			var shaft := (apex-heel).normalized()
+			for i in v.size():
+				if spear_set.has(i) or v[i].y<.85 or v[i].y>1.32:continue
+				if _weight(b,w,i,stride,[weapon,forearm,hand])<.30:continue
+				var distance := (v[i]-heel).cross(shaft).length()
+				if distance>=.18:continue
+				var alpha := 1.0-_smooth((distance-.09)/.09)
+				var dominant := b[i*stride]
+				var highest := w[i*stride]
+				for j in range(1,stride):
+					if w[i*stride+j]>highest:
+						highest=w[i*stride+j]
+						dominant=b[i*stride+j]
+				if dominant==hand:continue
+				_set_weights(b,w,i,stride,dominant,hand,alpha)
+				report.grip_vertices+=1
 			# Keep the garment on the torso/legs. Do not touch the genuine hand,
 			# sleeves or isolated spear. Bad low weights include boot vertices.
 			for i in v.size():
