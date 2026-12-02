@@ -158,16 +158,16 @@ static func repair(node: MeshInstance3D, role: String) -> Dictionary:
 					report.trunk_vertices+=1
 				# Continuous raised rump, tapering toward shoulders and legs.
 				# Same deformation for any overlapping ornament at that location.
-				var rear := _smooth((-p.z+.04)/.43)
-				var upper := _smooth((p.y-.43)/.52)
-				var delta := .12*rear*upper
+				var rear := _smooth((-p.z+.11)/.55)
+				var upper := _smooth((p.y-.32)/.57)
+				var delta := .34*rear*upper
 				if delta>.00001:
 					v[i].y+=delta
 					# Inverse-transpose of the local deformation Jacobian.
-					var gy := clampf((p.y-.43)/.52,0.0,1.0)
-					var gz := clampf((-p.z+.04)/.43,0.0,1.0)
-					var dy := .12*rear*6.0*gy*(1.0-gy)/.52
-					var dz := -.12*upper*6.0*gz*(1.0-gz)/.43
+					var gy := clampf((p.y-.32)/.57,0.0,1.0)
+					var gz := clampf((-p.z+.11)/.55,0.0,1.0)
+					var dy := .34*rear*6.0*gy*(1.0-gy)/.57
+					var dz := -.34*upper*6.0*gz*(1.0-gz)/.55
 					if normals.size()==v.size():
 						var n := normals[i]
 						normals[i]=Vector3(n.x,n.y/(1.0+dy),n.z-dz*n.y/(1.0+dy)).normalized()
