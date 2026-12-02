@@ -160,14 +160,14 @@ static func repair(node: MeshInstance3D, role: String) -> Dictionary:
 				# Same deformation for any overlapping ornament at that location.
 				var rear := _smooth((-p.z+.04)/.43)
 				var upper := _smooth((p.y-.43)/.52)
-				var delta := .27*rear*upper
+				var delta := .12*rear*upper
 				if delta>.00001:
 					v[i].y+=delta
 					# Inverse-transpose of the local deformation Jacobian.
 					var gy := clampf((p.y-.43)/.52,0.0,1.0)
 					var gz := clampf((-p.z+.04)/.43,0.0,1.0)
-					var dy := .27*rear*6.0*gy*(1.0-gy)/.52
-					var dz := -.27*upper*6.0*gz*(1.0-gz)/.43
+					var dy := .12*rear*6.0*gy*(1.0-gy)/.52
+					var dz := -.12*upper*6.0*gz*(1.0-gz)/.43
 					if normals.size()==v.size():
 						var n := normals[i]
 						normals[i]=Vector3(n.x,n.y/(1.0+dy),n.z-dz*n.y/(1.0+dy)).normalized()
