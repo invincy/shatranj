@@ -21,11 +21,11 @@ func run():
    check(node.position.distance_to(target)<.001 and state.footfalls==1,"Knight lands exactly once on target")
  check(app.game.fen()==fen,"Jump sampling never changes chess state")
  app._new_game();app._make_move(1,18)
- await create_timer(.55).timeout
- check(app.pieces[1].position.y>origin.y+.3,"Opening knight jumps over occupied pawn rank")
+ await create_timer(.20).timeout
+ check(is_equal_approx(app.pieces[1].position.y,origin.y) and not app._animation_player(app.pieces[1]).is_playing(),"Opening knight slides on its pedestal with a frozen pose")
  app._skip();await create_timer(.15).timeout
- check(not app.busy and app.game.history.size()==1 and app.pieces.has(18),"Skipping jump commits exactly one legal move")
- app._undo();check(app.pieces.has(1) and app.game.history.size()==0,"Undo restores knight after jump")
+ check(not app.busy and app.game.history.size()==1 and app.pieces.has(18),"Skipping slide commits exactly one legal move")
+ app._undo();check(app.pieces.has(1) and app.game.history.size()==0,"Undo restores knight after slide")
  for cue in ["horse_call","camel_call","elephant_call"]:
   check(app.sound.streams.has(cue) and app.sound.streams[cue]!=null,"Animal vocal recording loads: "+cue)
  app.sound.muted=false;app.sound.volume=.2;app.sound.play("horse_call");app.sound.stop_all()
