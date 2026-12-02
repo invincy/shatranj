@@ -442,42 +442,23 @@ func _animate(node: Node3D, clip: String, speed := 1.0) -> void:
 			if clip in ["idle","walk"]: player.get_animation(name).loop_mode=Animation.LOOP_LINEAR
 			player.play(name,.12,speed); return
 
+func _freeze_piece(node: Node3D) -> void:
+	_animate(node,"idle")
+	var player=_animation_player(node)
+	if player:
+		player.advance(0.0)
+		player.seek(0.0,true)
+		player.pause()
+
 func _travel(tween: Tween, node: Node3D, target: Vector3, duration: float) -> void:
-	var distance=node.position.distance_to(target)
-	if distance<.001: return
+	if node.position.distance_to(target)<.001:return
+	_freeze_piece(node)
 	var heading=target-node.position
-	var elephant=str(node.get_meta("piece","")).to_lower()=="r" and stone_roles.has("haathi")
-	# The baked Haathi stance covers 0.42/0.70 Blender units per cycle.
-	# Linear root motion and matching clip speed prevent stance feet skating.
-	if str(node.get_meta("piece", "")).to_lower()=="n" and node.has_meta("jump_target"):
-		var board_target: Vector3=node.get_meta("jump_target"); node.remove_meta("jump_target")
-		var clearance=.70
-		for other in pieces.values():
-			if other==node or other.position.distance_to(board_target)<.2: continue
-			var closest=Geometry3D.get_closest_point_to_segment(other.position,node.position,target)
-			if closest.distance_to(other.position)<.63:
-				clearance=maxf(clearance,1.9 if str(other.get_meta("piece","")).to_lower() in ["b","r","n"] else 1.55)
-		var state=KnightMotion.travel_state(node,target,board_target,1.55 if _tutorial_demo() else 1.1,clearance)
-		node.set_meta("travel_state",state)
-		tween.tween_method(_travel_frame.bind(node,state,KnightMotion.travel_frame),0.0,state.duration,state.duration)
-	elif elephant:
-		var state=HaathiMotion.travel_state(node,target,duration)
-		node.set_meta("travel_state",state)
-		tween.tween_method(_travel_frame.bind(node,state,HaathiMotion.travel_frame),0.0,state.duration,state.duration)
-	elif str(node.get_meta("piece","")).to_lower()=="p":
-		var initial_pose=PawnPoseBridge.snapshot(node)
-		var state=PyadaMotion.travel_state(node,target,duration)
-		state["pawn_initial_pose"]=initial_pose
-		PawnPoseBridge.blend(node,initial_pose,0.0)
-		tween.tween_method(_travel_frame.bind(node,state,PyadaMotion.travel_frame),0.0,state.duration,state.duration)
-	elif str(node.get_meta("piece","")).to_lower() in ["n","b"]:
-		var state=MountedMotion.travel_state(node,target,duration)
-		node.set_meta("travel_state",state)
-		tween.tween_method(_travel_frame.bind(node,state,MountedMotion.travel_frame),0.0,state.duration,state.duration)
-	elif str(node.get_meta("piece","")).to_lower() in ["q","k"]:
-		var state=RoyalMotion.travel_state(node,target,duration)
-		node.set_meta("travel_state",state)
-		tween.tween_method(_travel_frame.bind(node,state,RoyalMotion.travel_frame),0.0,state.duration,state.duration)
+	var yaw=node.rotation.y+wrapf(atan2(heading.x,heading.z)-node.rotation.y,-PI,PI)
+	# The entire sculpture and pedestal move together, with no gait or jump.
+	node.set_meta("motion_phase","sliding")
+	tween.tween_property(node,"position",target,duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.parallel().tween_property(node,"rotation:y",yaw,minf(duration,.22)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func _travel_frame(elapsed: float,node: Node3D,state: Dictionary,frame: Callable) -> void:
 	frame.call(elapsed,node,state)
@@ -527,18 +508,8 @@ func _royal_aim_turn(p: float,node: Node3D,yaw: float,angle: float) -> void:
 	if count>int(node.get_meta("turn_sound_step",0)):
 		node.set_meta("turn_sound_step",count);sound.play("foot")
 
-func _travel_time(node: Node3D, target: Vector3, quick: float) -> float:
-	if str(node.get_meta("piece","")).to_lower() in ["n","b"]:
-		return clampf(node.position.distance_to(target)/1.6,.35,2.8)
-	if str(node.get_meta("piece","")).to_lower()=="p":
-		return clampf(node.position.distance_to(target)/1.1,.3,2.0)
-	if str(node.get_meta("piece","")).to_lower()=="r":
-		return clampf(node.position.distance_to(target)/(1.65 if node.position.distance_to(target)>2.0 else .95),.45,5.5)
-	if str(node.get_meta("piece","")).to_lower()=="q" and node.get_meta("post_shot_advance",false):
-		return clampf(node.position.distance_to(target)/1.35,.32,5.5)
-	if str(node.get_meta("piece","")).to_lower() in ["q","k"]:
-		return clampf(node.position.distance_to(target)/.72,.45,9.5)
-	return maxf(quick,.8)
+func _travel_time(node: Node3D, target: Vector3, _quick: float) -> float:
+	return clampf(node.position.distance_to(target)/5.0,.16,.75)
 
 func _recolor(node: Node, black: bool, role: String) -> void:
 	if node is MeshInstance3D:
@@ -595,13 +566,16 @@ func _piece(p: String, square: int) -> Node3D:
 		_light_court_meshes(model)
 		var scale_by_role={"pyada":1.20/1.76,"haathi":1.599/1.41,"oont":1.82/2.02,"ghoda":1.74/1.88,"rani":1.52/1.09,"raja":1.57/1.22}
 		model.scale=Vector3.ONE*float(scale_by_role[role])
-		model.position.y=.038+.0936
-		if role=="haathi": model.position.z=-.17
-		if role=="ghoda": model.position.z=-.08
+		# Measured sole/hoof footprint centers in the imported court meshes.
+		var footprints={"pyada":Vector3(-.098,0,-.038) if team=="orange" else Vector3(-.095,0,-.081),"haathi":Vector3(-.032,0,-.133),"ghoda":Vector3(-.135,0,.208),"oont":Vector3(-.076,0,.153),"raja":Vector3(-.001,0,-.043),"rani":Vector3(-.049,0,.018)}
+		var center:Vector3=footprints[role]
+		model.position=Vector3(-center.x*model.scale.x,.038+.0936,-center.z*model.scale.z)
 		var pedestal: Node3D=assets["court_base"].instantiate()
 		root.add_child(pedestal)
 		pedestal.name="CourtPedestal"
 		pedestal.position.y=.038
+		var base_factor=1.24 if role=="haathi" else (1.10 if role in ["ghoda","oont"] else 1.0)
+		pedestal.scale=Vector3(base_factor,1.0,base_factor)
 		root.set_meta("model_variant",variant)
 
 	else:
@@ -612,11 +586,7 @@ func _piece(p: String, square: int) -> Node3D:
 	# Frozen idle poses keep all 32 rigs cheap; active characters animate on demand.
 	if role in ["pyada","haathi"]:CourtRigRepair.apply(root,role)
 	root.set_meta("piece",p)
-	if p.to_lower()=="q":
-		# Display the authored carry pose, not the armature's modelling pose.
-		_animate(root,"idle")
-		var player=_animation_player(root)
-		if player:player.advance(0);player.seek(0.0,true);player.pause()
+	_freeze_piece(root)
 	return root
 
 func _sync_pieces() -> void:
@@ -634,7 +604,7 @@ func _sync_pieces() -> void:
 		_marker(king,Color("df7959"),false)
 		for attacker_square in game.checking_squares():
 			_marker(attacker_square,GOLD,false)
-			_animate(pieces[attacker_square],"threat",1.3)
+			_freeze_piece(pieces[attacker_square])
 			if str(game.board[attacker_square]).to_lower() in ["r","b","q"]:
 				var start=_square_pos(attacker_square)+Vector3(0,.035,0)
 				var end=_square_pos(king)+Vector3(0,.035,0)
@@ -735,8 +705,7 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 		if capture:
 			if str(record.piece).to_lower()!="r":sound.animal(str(record.piece),"attack")
 		else:sound.play(animal_cue)
-	if str(record.piece).to_lower()=="n": attacker.set_meta("jump_target",destination)
-	if str(record.piece).to_lower()!="p" and (str(record.piece).to_lower()!="q" or not capture): _animate(attacker,"walk",2.0)
+	_freeze_piece(attacker)
 	var direction=destination-attacker.position; direction.y=0
 	var victim: Node3D=pieces.get(record.get("capture_square",b)) if capture else null
 	if capture:
@@ -748,14 +717,11 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 		var staging=attacker.position if archer else destination-direction.normalized()*reach
 		if str(record.piece).to_lower()=="b": staging=MountedMotion.staging(attacker,victim,direction.normalized())
 		var strike_staging=staging
-		if str(record.piece).to_lower()=="n":
-			staging=destination
-			attacker.set_meta("jump_victim",victim)
 		active_tween=_presentation_tween().set_parallel(true)
 		if not archer: _travel(active_tween,attacker,staging,_travel_time(attacker,staging,.50))
 		else:
 			var angle=wrapf(atan2(direction.x,direction.z)-attacker.rotation.y,-PI,PI)
-			active_tween.tween_method(_royal_aim_turn.bind(attacker,attacker.rotation.y,angle),0.0,1.0,maxf(.16,RoyalMotion.turn_duration(angle)))
+			active_tween.tween_property(attacker,"rotation:y",attacker.rotation.y+angle,.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		var defender_heading=staging-victim.position
 		var defender_yaw=victim.rotation.y+wrapf(atan2(defender_heading.x,defender_heading.z)-victim.rotation.y,-PI,PI)
 		active_tween.tween_property(victim,"rotation:y",defender_yaw,.40).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -772,19 +738,20 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 		await active_tween.finished
 		if serial!=animation_serial: return
 		if str(record.piece).to_lower()=="r" and stone_roles.has("haathi"):
-			# A short-range attack may require backing up to make room. Face the
-			# defender again with planted turning feet before the stamp or lift.
-			var facing=HaathiMotion.travel_state(attacker,attacker.position+direction.normalized()*.001,.01)
-			if facing.turn_time>0:
-				active_tween=_presentation_tween()
-				active_tween.tween_method(_travel_frame.bind(attacker,facing,HaathiMotion.travel_frame),0.0,facing.duration,facing.duration)
-				await active_tween.finished
-				if serial!=animation_serial:return
+			attacker.rotation.y=atan2(direction.x,direction.z)
 			await _haathi_capture(attacker,victim,serial)
 			if serial!=animation_serial: return
 		elif mounted:
 			if str(record.piece).to_lower()=="b":
 				await _mounted_capture(attacker,victim,direction.normalized(),serial)
+				if serial!=animation_serial:return
+			else:
+				_animate(attacker,"attack")
+				await get_tree().create_timer(.45/_presentation_speed()).timeout
+				if serial!=animation_serial:return
+				_victim_hit(victim)
+				_blade_impact(_capture_target(victim))
+				await get_tree().create_timer(.35/_presentation_speed()).timeout
 				if serial!=animation_serial:return
 		elif str(record.piece).to_lower() in ["p","k"]:
 			await _infantry_capture(attacker,victim,direction.normalized(),serial)
@@ -811,9 +778,8 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 			if serial!=animation_serial: return
 		if is_instance_valid(victim): victim.visible=false
 		if archer:attacker.set_meta("post_shot_advance",true)
-		if str(record.piece).to_lower()!="n":
-			active_tween=_presentation_tween(); _travel(active_tween,attacker,destination,_travel_time(attacker,destination,.4))
-			await active_tween.finished
+		active_tween=_presentation_tween(); _travel(active_tween,attacker,destination,_travel_time(attacker,destination,.4))
+		await active_tween.finished
 		if serial!=animation_serial: return
 	else:
 		active_tween=_presentation_tween().set_parallel(true)
@@ -830,7 +796,7 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 	if mate:
 		sound.play("mate")
 		status_label.text=name+" delivers checkmate"
-		_animate(attacker,"victory")
+		_freeze_piece(attacker)
 		var king_square=game.board.find("K" if game.turn=="w" else "k")
 		if pieces.has(king_square):
 			var king: Node3D=pieces[king_square]
@@ -839,7 +805,7 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 		if serial!=animation_serial: return
 	elif record.check:
 		sound.play("check")
-		_animate(attacker,"threat",1.4)
+		_freeze_piece(attacker)
 		active_tween=_presentation_tween();active_tween.tween_interval(.65)
 		await active_tween.finished
 		if serial!=animation_serial:return
@@ -1020,7 +986,7 @@ func _turn_armies_to_kings(serial:int)->void:
 		elif last_move.get("castle",false) and old_square==last_move.rook_from:square=last_move.rook_to
 		var piece:String=str(node.get_meta("piece"))
 		if game.board[square]!=piece and old_square!=last_move.from:continue
-		_animate(node,"idle")
+		_freeze_piece(node)
 		var target=_opponent_king_yaw(piece,square)
 		active_tween.tween_property(node,"rotation:y",node.rotation.y+wrapf(target-node.rotation.y,-PI,PI),.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await active_tween.finished
@@ -1034,7 +1000,7 @@ func _finish_move() -> void:
 	_sync_pieces(); _update_ui()
 	if is_instance_valid(training):training.move_finished()
 	if game.outcome()=="checkmate" and not last_move.is_empty():
-		_animate(pieces[last_move.to],"victory")
+		_freeze_piece(pieces[last_move.to])
 		var king=game.board.find("K" if game.turn=="w" else "k")
 		if pieces.has(king): pieces[king].rotation.x=.4
 
