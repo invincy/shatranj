@@ -41,7 +41,7 @@ jobs:
           set -euo pipefail
           godot --headless --path game --import > /tmp/import.log 2>&1
           if grep -E 'SCRIPT ERROR|^ERROR:' /tmp/import.log; then exit 1; fi
-          for test in test_rules test_rig_repair test_presentation test_knight_jump test_capture_cinematics test_mobile test_training; do
+          for test in test_rules test_rig_repair test_presentation test_knight_jump test_pedestal_slide test_animation_coverage test_capture_cinematics test_mobile test_training; do
             timeout 300 godot --headless --path game --script "res://tests/$test.gd" > "/tmp/$test.log" 2>&1 || { cat "/tmp/$test.log"; exit 1; }
             cat "/tmp/$test.log"
             if grep -E 'SCRIPT ERROR|Assertion failed|failures=[1-9]' "/tmp/$test.log"; then exit 1; fi
