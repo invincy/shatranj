@@ -9,7 +9,7 @@ func run():
  for index in [1,2,3]:
   app.sound.events.clear()
   app.training.load_lesson(index)
-  await create_timer(1.6).timeout
+  await create_timer(maxf(1.6,app.training.VisualCues.STARTS[index]+.2)).timeout
   assert(app.training.shot_active and not app.camera.position.is_equal_approx(app.board_camera))
   print("PORTRAIT_ANIMATIONS ",index," ",app._animation_player(app.training.portrait_view.model).get_animation_list())
   await RenderingServer.frame_post_draw

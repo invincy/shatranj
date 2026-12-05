@@ -38,6 +38,9 @@ var motion_elapsed:=0.0
 var lesson_elapsed:=0.0
 var guidance:Control
 var portrait_view:TextureRect
+const VisualCues=preload("res://scripts/tutorial_cues.gd")
+var visual_caption:=""
+var practice_target:=-1
 var pin_stage:=""
 var pin_tween:Tween
 var camera_tween:Tween
@@ -119,7 +122,7 @@ func load_lesson(value:int):
  lesson_serial+=1;phase="demo";lesson_elapsed=0.0;motion_elapsed=0.0;pin_stage=""
  stop_camera()
  continue_prompt.hide()
- index=value;complete=false;selected=false;picker.select(available.find(index));next_button.disabled=true;next_button.visible=false
+ index=value;complete=false;selected=false;practice_target=-1;visual_caption="";picker.select(available.find(index));next_button.disabled=true;next_button.visible=false
  var lesson:Dictionary=Lessons.LESSONS[index]
  app.game=app.Rules.new(lesson.fen)
  if DEMO_DEFENDERS.has(index) and phase=="demo":app.game.board[DEMO_DEFENDERS[index]]="p"
@@ -132,7 +135,7 @@ func load_lesson(value:int):
  heading.text=title;picker_caption.text=title;picker.text="";picker.icon=null
  portrait_view.show_piece(str(app.game.board[lesson.from]),lesson.from)
  feedback.text="Watch\n"+DEMO_CAPTIONS[index]
- if index==7:feedback.text="Your rook is a shield\n\nThe enemy rook on e8 attacks down this file. Your rook on e2 protects the king on e1."
+ if index==7:feedback.text="Your rook is a shield\nEnemy e8 → your rook e2 → king e1."
  progress.text=str(app.academy.count(available))+" / "+str(available.size())+" completed"
  play_narration()
  demonstrate(lesson_serial)
@@ -156,6 +159,7 @@ func tap(square:int):
   feedback.text="That square is not legal. "+("Moving sideways would expose your Raja to the rook." if index==7 else "Choose one of the highlighted squares.");return
  if not lesson.targets.is_empty() and square not in lesson.targets:
   feedback.text="That move is legal, but this challenge is: "+lesson.task;return
+ practice_target=square
  feedback.text="Watch your piece move…";app._make_move(lesson.from,square)
 func move_finished():
  if phase=="leaving":return
@@ -191,7 +195,7 @@ func advance():
 func demonstrate(serial:int):
  if index==7:
   demonstrate_pin(serial);return
- await get_tree().create_timer(.3).timeout
+ await get_tree().create_timer(maxf(.3,VisualCues.STARTS[index]-.8)).timeout
  if serial!=lesson_serial or phase!="demo":return
  var lesson:Dictionary=Lessons.LESSONS[index]
  var start:Vector3=app._square_pos(lesson.from)
@@ -230,8 +234,14 @@ func finish_demonstration(serial:int):
  app.game=app.Rules.new(lesson.fen);app.notation.clear();app.last_move={};app.facing_by_square={};app.selected=-1;app._clear_markers();app._sync_pieces();app._update_ui();app.ended=false
  selected=false;phase="waiting_cue"
 
+func narration_time()->float:
+ return voice.player.get_playback_position() if voice and voice.player.playing else lesson_elapsed
 func _process(delta:float):
  lesson_elapsed+=delta
+ if phase in ["demo","demo_reset","waiting_cue"] and index!=7:
+  var caption:String=VisualCues.cue(index,narration_time())[1]
+  if caption!=visual_caption:
+   visual_caption=caption;feedback.text="Watch\n"+caption
  # Narration is continuous. Visuals finish before the measured invitation cue.
  if phase=="waiting_cue":
   var timeline=voice.player.get_playback_position() if voice.player.playing else lesson_elapsed
@@ -248,7 +258,7 @@ func demonstrate_pin(serial:int):
  if serial!=lesson_serial or phase!="demo":return
  var rook:Node3D=app.pieces[12]
  var original:Vector3=rook.position
- feedback.text="What if the rook moved sideways?\n\nIllustration only — e2 to d2 is illegal because it would expose your king."
+ feedback.text="What if it moved sideways?\nIllustration: e2 to d2 exposes your king. Illegal!"
  pin_stage="exposed"
  app._animate(rook,"walk",.7)
  pin_tween=create_tween();pin_tween.tween_property(rook,"position",app._square_pos(11),1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -257,7 +267,7 @@ func demonstrate_pin(serial:int):
  app._animate(rook,"idle")
  await get_tree().create_timer(2.6).timeout
  if serial!=lesson_serial or phase!="demo":return
- feedback.text="The king would be in check\n\nThat sideways move is not allowed. The rook must keep protecting the king."
+ feedback.text="Your king would be in check.\nKeep the rook on the e-file."
  pin_tween=create_tween();pin_tween.tween_property(rook,"position",original,1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
  await pin_tween.finished
  if serial!=lesson_serial or phase!="demo":return
@@ -265,6 +275,6 @@ func demonstrate_pin(serial:int):
  await get_tree().create_timer(2.4).timeout
  if serial!=lesson_serial or phase!="demo":return
  pin_stage="capture"
- feedback.text="A legal escape\n\nStay on the e-file and capture the enemy rook on e8. Your king remains safe."
+ feedback.text="A legal escape\nCapture e8 along the e-file. Your king stays safe."
  phase="waiting_cue"
  app._animate(rook,"idle")
