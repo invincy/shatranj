@@ -12,10 +12,10 @@ func _ready():
  texture=viewport3d.get_texture();texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
  resized.connect(refresh_resolution);refresh_resolution()
  stage=Node3D.new();viewport3d.add_child(stage)
- var environment=WorldEnvironment.new();environment.environment=Environment.new();environment.environment.background_mode=Environment.BG_CLEAR_COLOR;environment.environment.background_color=Color("102326");environment.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;environment.environment.ambient_light_color=Color("eadfc9");environment.environment.ambient_light_energy=.9;stage.add_child(environment)
- var key=DirectionalLight3D.new();key.rotation_degrees=Vector3(-35,-35,0);key.light_energy=1.6;stage.add_child(key)
- var fill=DirectionalLight3D.new();fill.rotation_degrees=Vector3(-15,140,0);fill.light_energy=.9;stage.add_child(fill)
- var rim=DirectionalLight3D.new();rim.rotation_degrees=Vector3(-25,170,0);rim.light_color=Color("ffd386");rim.light_energy=1.1;stage.add_child(rim)
+ var environment=WorldEnvironment.new();environment.environment=Environment.new();environment.environment.background_mode=Environment.BG_CLEAR_COLOR;environment.environment.background_color=Color("102326");environment.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;environment.environment.ambient_light_color=Color("eadfc9");environment.environment.ambient_light_energy=.55;stage.add_child(environment)
+ var key=DirectionalLight3D.new();key.rotation_degrees=Vector3(-35,-35,0);key.light_energy=1.0;stage.add_child(key)
+ var fill=DirectionalLight3D.new();fill.rotation_degrees=Vector3(-15,140,0);fill.light_energy=.45;stage.add_child(fill)
+ var rim=DirectionalLight3D.new();rim.rotation_degrees=Vector3(-25,170,0);rim.light_color=Color("ffd386");rim.light_energy=.55;stage.add_child(rim)
  camera=Camera3D.new();camera.projection=Camera3D.PROJECTION_ORTHOGONAL;camera.position=Vector3(3,1.0,4);stage.add_child(camera);camera.look_at(Vector3(0,1.0,0));camera.current=true
  resized.connect(frame_model);resized.connect(queue_redraw)
 func refresh_resolution():

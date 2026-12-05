@@ -361,7 +361,7 @@ func _build_world() -> void:
 	sun.directional_shadow_max_distance=32; world.add_child(sun)
 	# A soft fill reaches characters only, keeping the battlefield contrast intact.
 	var piece_fill=DirectionalLight3D.new();piece_fill.name="PieceFill";piece_fill.rotation_degrees=Vector3(-28,145,0);piece_fill.light_energy=.32;piece_fill.light_color=Color("dce8f1");piece_fill.light_cull_mask=2;piece_fill.shadow_enabled=false;world.add_child(piece_fill)
-	var board_key:=DirectionalLight3D.new();board_key.name="BoardKey";board_key.rotation_degrees=Vector3(-58,-28,0);board_key.light_color=Color("fff0d8");board_key.light_energy=1.2;board_key.light_cull_mask=6;board_key.shadow_enabled=true;board_key.shadow_opacity=.42;board_key.directional_shadow_max_distance=20;world.add_child(board_key)
+	var board_key:=DirectionalLight3D.new();board_key.name="BoardKey";board_key.rotation_degrees=Vector3(-58,-28,0);board_key.light_color=Color("fff0d8");board_key.light_energy=1.0;board_key.light_cull_mask=6;board_key.shadow_enabled=true;board_key.shadow_opacity=.42;board_key.directional_shadow_max_distance=20;world.add_child(board_key)
 	_box(world,Vector3(200,.10,200),Vector3(0,-.86,0),_mat(Color("101116")))
 	court=COURT.build(world)
 	battlefield=preload("res://scripts/battlefield.gd").build(world); battlefield.visible=false
@@ -550,8 +550,21 @@ func _recolor(node: Node, black: bool, role: String) -> void:
 				node.set_surface_override_material(surface,_living_material(kind,black))
 	for child in node.get_children(): _recolor(child,black,role)
 
+var court_materials: Dictionary = {}
 func _light_court_meshes(node: Node) -> void:
-	if node is MeshInstance3D: node.layers=3
+	if node is MeshInstance3D:
+		node.layers=3
+		for surface in node.mesh.get_surface_count():
+			var original=node.get_active_material(surface)
+			if not original is StandardMaterial3D:continue
+			var key=original.get_instance_id()
+			if not court_materials.has(key):
+				var material=original.duplicate() as StandardMaterial3D
+				# Painted cloth and skin reflect light; they must not glow in shadow.
+				material.emission_enabled=false
+				material.albedo_color*=Color(.92,.92,.92,1.0)
+				court_materials[key]=material
+			node.set_surface_override_material(surface,court_materials[key])
 	for child in node.get_children(): _light_court_meshes(child)
 
 func _piece(p: String, square: int) -> Node3D:
@@ -1236,7 +1249,7 @@ func _change_theme(index: int) -> void:
 	sunlight.shadow_opacity=.55 if index==0 else .42
 	sunlight.shadow_enabled=index==0
 	world.get_node("BoardKey").visible=index==1
-	world.get_node("PieceFill").light_energy=.32 if index==0 else .78
+	world.get_node("PieceFill").light_energy=.32 if index==0 else .48
 	var sky_material=scene_environment.sky.sky_material as ProceduralSkyMaterial
 	sky_material.sky_top_color=Color("63798c") if index==0 else Color("162937")
 	sky_material.sky_horizon_color=Color("d5c5aa") if index==0 else Color("596c75")
@@ -1488,6 +1501,12 @@ func _build_ui() -> void:
 	intro_panel.visible=false
 	mobile_layout=preload("res://scripts/mobile_layout.gd").new();mobile_layout.app=self;add_child(mobile_layout)
 	get_viewport().size_changed.connect(_responsive)
+	if OS.has_feature("web"):
+		# Browser orientation can settle after Godot emits its resize signal.
+		var display_watch:=Timer.new();display_watch.wait_time=.25
+		display_watch.timeout.connect(func():
+			if _configure_display():call_deferred("_responsive"))
+		add_child(display_watch);display_watch.start()
 	_responsive()
 	_view_preset("front")
 	_set_developer_mode(false)
@@ -1523,6 +1542,7 @@ func _configure_display() -> bool:
 		target=Vector2i(Vector2(get_window().size)/density)
 	if target.x>0 and target.y>0 and get_window().content_scale_size!=target:
 		get_window().content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+		get_window().content_scale_aspect=Window.CONTENT_SCALE_ASPECT_IGNORE
 		get_window().content_scale_size=target
 		return true
 	return false
