@@ -254,25 +254,25 @@ func demonstrate_pin(serial:int):
  # Keep all three pieces visible. Only the model moves in the hypothetical
  # sideways illustration: ChessRules and the practice position never change.
  pin_stage="shield"
- await get_tree().create_timer(4.0).timeout
+ await get_tree().create_timer(8.0).timeout
  if serial!=lesson_serial or phase!="demo":return
  var rook:Node3D=app.pieces[12]
  var original:Vector3=rook.position
  feedback.text="What if it moved sideways?\nIllustration: e2 to d2 exposes your king. Illegal!"
  pin_stage="exposed"
  app._animate(rook,"walk",.7)
- pin_tween=create_tween();pin_tween.tween_property(rook,"position",app._square_pos(11),1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+ pin_tween=create_tween();pin_tween.tween_property(rook,"position",app._square_pos(11),1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
  await pin_tween.finished
  if serial!=lesson_serial or phase!="demo":return
  app._animate(rook,"idle")
- await get_tree().create_timer(2.6).timeout
+ await get_tree().create_timer(1.4).timeout
  if serial!=lesson_serial or phase!="demo":return
  feedback.text="Your king would be in check.\nKeep the rook on the e-file."
- pin_tween=create_tween();pin_tween.tween_property(rook,"position",original,1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+ pin_tween=create_tween();pin_tween.tween_property(rook,"position",original,1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
  await pin_tween.finished
  if serial!=lesson_serial or phase!="demo":return
  pin_stage="shield"
- await get_tree().create_timer(2.4).timeout
+ await get_tree().create_timer(1.8).timeout
  if serial!=lesson_serial or phase!="demo":return
  pin_stage="capture"
  feedback.text="A legal escape\nCapture e8 along the e-file. Your king stays safe."
