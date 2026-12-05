@@ -14,15 +14,20 @@ func run():
    node.position=origin
    var d=Vector3(dx,0,dz_sign*(1 if abs(dx)==2 else 2));var target=origin+d
    var state=Motion.travel_state(node,target,target,1.65,3.0)
-   Motion.travel_frame(.16*1.65+.70*1.65*.64,node,state)
-   check(Geometry3D.get_closest_point_to_segment(Vector3(node.position.x,origin.y,node.position.z),origin,target).distance_to(Vector3(node.position.x,origin.y,node.position.z))<.001,"Knight follows a direct airborne path in direction "+str(d))
-   check(node.position.y>origin.y+2.0,"Knight clears tall pieces while crossing")
+   Motion.travel_frame((.16+.70*.4)*1.65,node,state)
+   var first=node.position-origin
+   check(absf(first.z)<.001 if abs(dx)==2 else absf(first.x)<.001,"Knight starts along the two-square axis "+str(d))
+   Motion.travel_frame((.16+.70*.65)*1.65,node,state)
+   check(Vector2(node.position.x-state.corner.x,node.position.z-state.corner.z).length()<.001,"Knight visibly turns at the L corner")
+   check(node.position.y>origin.y+2.0,"Knight clears tall pieces at the turn")
+   Motion.travel_frame((.16+.70*.85)*1.65,node,state)
+   check(is_equal_approx(node.position.x,target.x) if abs(dx)==2 else is_equal_approx(node.position.z,target.z),"Knight finishes on the one-square axis")
    Motion.travel_frame(1.65,node,state)
    check(node.position.distance_to(target)<.001 and state.footfalls==1,"Knight lands exactly once on target")
  check(app.game.fen()==fen,"Jump sampling never changes chess state")
  app._new_game();app._make_move(1,18)
- await create_timer(.20).timeout
- check(is_equal_approx(app.pieces[1].position.y,origin.y) and not app._animation_player(app.pieces[1]).is_playing(),"Opening knight slides on its pedestal with a frozen pose")
+ await create_timer(.8).timeout
+ check(app.pieces[1].position.y>origin.y and app.pieces[1].get_meta("motion_phase")=="airborne","Opening knight uses the L jump in normal gameplay")
  app._skip();await create_timer(.15).timeout
  check(not app.busy and app.game.history.size()==1 and app.pieces.has(18),"Skipping slide commits exactly one legal move")
  app._undo();check(app.pieces.has(1) and app.game.history.size()==0,"Undo restores knight after slide")

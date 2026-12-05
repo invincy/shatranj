@@ -412,13 +412,18 @@ func _royal_skeleton(node: Node) -> Skeleton3D:
 	return null
 
 func _held_arrow(node: Node,shown: bool) -> void:
-	if node is MeshInstance3D and str(node.name).begins_with("RoyalHeldArrow"): node.visible=shown
+	if node is MeshInstance3D and str(node.name).begins_with("RoyalHeldArrow"): node.visible=false
+	if str(node.name)=="QueenArrow":node.visible=shown
 	for child in node.get_children(): _held_arrow(child,shown)
 
 func _bow_release_point(node: Node3D) -> Vector3:
+	var prop=node.get_node_or_null("QueenArrow")
+	if prop:
+		prop.align_arrow()
+		return prop.global_position
 	var skeleton=_royal_skeleton(node)
 	if skeleton:
-		var bone=skeleton.find_bone("bow_draw")
+		var bone=skeleton.find_bone("hand_l")
 		if bone>=0: return skeleton.to_global(skeleton.get_bone_global_pose(bone).origin)
 	return node.position+Vector3(0,.8,0)
 
@@ -453,6 +458,15 @@ func _freeze_piece(node: Node3D) -> void:
 func _travel(tween: Tween, node: Node3D, target: Vector3, duration: float) -> void:
 	if node.position.distance_to(target)<.001:return
 	_freeze_piece(node)
+	var delta=target-node.position
+	var knight=str(node.get_meta("piece","")).to_lower()=="n"
+	var legal_l=(is_equal_approx(absf(delta.x),2.0) and is_equal_approx(absf(delta.z),1.0)) or (is_equal_approx(absf(delta.x),1.0) and is_equal_approx(absf(delta.z),2.0))
+	if knight and (legal_l or node.has_meta("knight_board_target")):
+		var board_target:Vector3=node.get_meta("knight_board_target",target)
+		if node.has_meta("knight_board_target"):node.remove_meta("knight_board_target")
+		var state=KnightMotion.travel_state(node,target,board_target,2.0,2.2)
+		tween.tween_method(KnightMotion.travel_frame.bind(node,state),0.0,state.duration,state.duration)
+		return
 	var heading=target-node.position
 	var yaw=node.rotation.y+wrapf(atan2(heading.x,heading.z)-node.rotation.y,-PI,PI)
 	# The entire sculpture and pedestal move together, with no gait or jump.
@@ -599,6 +613,8 @@ func _piece(p: String, square: int) -> Node3D:
 	# Frozen idle poses keep all 32 rigs cheap; active characters animate on demand.
 	if role in ["pyada","haathi"]:CourtRigRepair.apply(root,role)
 	root.set_meta("piece",p)
+	if role=="rani":
+		var arrow=preload("res://scripts/queen_arrow.gd").new();arrow.name="QueenArrow";root.add_child(arrow)
 	_freeze_piece(root)
 	return root
 
@@ -729,6 +745,10 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 		if str(record.piece).to_lower()=="r" and str(record.captured).to_lower() in ["r","n","b"]:reach=1.45
 		var staging=attacker.position if archer else destination-direction.normalized()*reach
 		if str(record.piece).to_lower()=="b": staging=MountedMotion.staging(attacker,victim,direction.normalized())
+		if str(record.piece).to_lower()=="n":
+			var last_leg=Vector3(0,0,signf(direction.z)) if absf(direction.x)>absf(direction.z) else Vector3(signf(direction.x),0,0)
+			staging=destination-last_leg*.65
+			attacker.set_meta("knight_board_target",destination)
 		var strike_staging=staging
 		active_tween=_presentation_tween().set_parallel(true)
 		if not archer: _travel(active_tween,attacker,staging,_travel_time(attacker,staging,.50))
@@ -771,6 +791,7 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 			if serial!=animation_serial:return
 		else:
 			# Queen: aim, draw, release, flight, impact, then advance.
+			attacker.set_meta("arrow_target",_capture_target(victim))
 			_animate(attacker,"attack")
 			sound.play("cloth")
 			await get_tree().create_timer(.80/_presentation_speed()).timeout

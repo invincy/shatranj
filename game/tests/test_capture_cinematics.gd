@@ -27,6 +27,8 @@ func run():
 	await test_capture(app,"4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1",28,35,"P",true)
 	await test_capture(app,"4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1",28,35,"P",false)
 	await test_capture(app,"4k3/8/8/8/8/8/3R2p1/4K3 w - - 0 1",11,14,"R",true)
+	await test_capture(app,"4k3/8/8/8/8/8/3Q2p1/4K3 w - - 0 1",11,14,"Q",true)
+	await test_capture(app,"4k3/3q2P1/8/8/8/8/8/4K3 b - - 0 1",51,54,"q",false)
 	app.queue_free()
 	await process_frame
 	Repair.cache.clear()
