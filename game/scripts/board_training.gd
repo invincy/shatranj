@@ -95,7 +95,7 @@ func layout():
  app.camera.keep_aspect=Camera3D.KEEP_WIDTH if portrait else Camera3D.KEEP_HEIGHT
  if heading:heading.visible=size.x>=1000 and size.y>=600
  if portrait:
-  var panel_height:float=clampf(size.y*.245,190,230)
+  var panel_height:float=clampf(size.y*.26,210,240)
   var panel_top:float=size.y-panel_height-10
   app.mobile_layout.rect(app.board_container,Vector2(0,66),Vector2(size.x,panel_top-60))
   app.mobile_layout.rect(panel,Vector2(10,panel_top),Vector2(size.x-20,panel_height))
@@ -104,7 +104,7 @@ func layout():
   var left:float=app.board_container.size.x+8
   app.mobile_layout.rect(panel,Vector2(left,66),Vector2(size.x-left-10,size.y-76))
  if portrait_view:
-  var portrait_width:float=clampf(panel.size.x*.34,100,150)
+  var portrait_width:float=clampf(panel.size.x*.26,78,118)
   var portrait_height:float=portrait_width*1.8
   portrait_space.custom_minimum_size.x=portrait_width-12
   app.mobile_layout.rect(portrait_view,Vector2(panel.position.x+panel.size.x-portrait_width-4,panel.position.y+panel.size.y-60-portrait_height*.96),Vector2(portrait_width,portrait_height))
