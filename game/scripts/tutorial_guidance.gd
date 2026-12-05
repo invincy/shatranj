@@ -28,6 +28,10 @@ func arrow_path(squares:Array,color:Color):
 func draw_explanation():
  var index:int=training.index
  var color=Color("f2d38a");color.a=.82
+ if index==9 and training.phase=="demo":
+  for path in training.story.paths:arrow_path(path,color)
+  for square in training.story.squares:outline(square,color)
+  return
  if index==7:
   draw_pin();return
  if training.phase in ["demo","demo_reset","waiting_cue"]:
@@ -55,7 +59,11 @@ func _draw():
  var square:int=lesson.from
  var caption="Tap "+app.Rules.square_name(square)+" · select piece"
  var color=Color("ffe19a")
- if training.selected:
+ if training.index==9 and training.story.hint:
+  arrow_path([41,49],color);outline(49,color)
+ if training.selected and training.index==9:
+  caption="Find checkmate"
+ elif training.selected:
   color=Color("9ff1bf")
   for move in app.game.legal_moves(lesson.from):
    if lesson.targets.is_empty() or move.to in lesson.targets:outline(move.to,Color("ffb09c") if app.game.board[move.to]!="" else color)

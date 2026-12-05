@@ -17,7 +17,11 @@ func play_lesson(index: int) -> bool:
  stop()
  if muted or (is_instance_valid(sound) and sound.muted): return false
  if index < 0 or index >= FILES.size(): return false
- var path: String = "res://assets/audio/hindi/" + FILES[index] + ".mp3"
+ return play_file("res://assets/audio/hindi/" + FILES[index] + ".mp3")
+
+func play_file(path:String)->bool:
+ stop()
+ if muted or (is_instance_valid(sound) and sound.muted): return false
  if not ResourceLoader.exists(path): return false
  var stream = load(path) as AudioStreamMP3
  if stream == null: return false

@@ -119,15 +119,16 @@ func show_learn():
  screen="learn";clear();text("Royal Academy",38);text("Continue your journey, or choose any lesson.",17)
  var next:int=app.academy.next_lesson()
  var lessons=preload("res://scripts/chess_lessons.gd").LESSONS
- if app.academy.completed.size()<9:
+ if app.academy.completed.size()<lessons.size():
   action("Continue Learning" if not app.academy.completed.is_empty() else "Start Learning",lessons[next].title.split(" · ")[1],continue_learning,"learn",true)
- text("Your lessons · "+str(app.academy.completed.size())+"/9 completed",20)
- var subtitles=["Forward moves and diagonal captures","Straight lines and captures","Diagonals and captures","L-shaped jumps","Straight and diagonal moves","Safe squares and check","Move king and rook together","Why a pinned piece cannot move aside","Attack two targets at once"]
- for index in range(9):
+ text("Your lessons · "+str(app.academy.completed.size())+"/"+str(lessons.size())+" completed",20)
+ var subtitles=["Forward moves and diagonal captures","Straight lines and captures","Diagonals and captures","L-shaped jumps","Straight and diagonal moves","Safe squares and check","Move king and rook together","Why a pinned piece cannot move aside","Attack two targets at once","From check to your first checkmate"]
+ for index in range(lessons.size()):
   if index==0:text("Pieces and movement",18)
   elif index==6:text("Special moves",18)
   elif index==7:text("Tactics",18)
-  var role=["p","r","b","n","q","k","k","r","n"][index]
+  elif index==9:text("Winning the game",18)
+  var role=["p","r","b","n","q","k","k","r","n","q"][index]
   var lesson_button=action(lessons[index].title.split(" · ")[1],("Completed · " if app.academy.completed.has(index) else "Learn · ")+subtitles[index],open_lesson.bind(index),"piece:"+role)
   lesson_button.set_meta("lesson_index",index)
  text("Openings, strategy and endgames — coming later",15)
@@ -147,15 +148,15 @@ func show_challenges():
  text("Guided challenges · more positions coming later",13);button("Back",show_home)
 func show_progress():
  screen="progress";clear();text("Your academy record",38)
- text(str(app.academy.xp())+" XP · "+str(app.academy.completed.size())+" of 9 exercises",22)
- var meter=ProgressBar.new();meter.max_value=9;meter.value=app.academy.completed.size();meter.show_percentage=false;meter.custom_minimum_size.y=8;content.add_child(meter)
- for row in [["Recruit (पदाति) · movement",[0,1,2,3,4,5]],["Cavalry (अश्वारोही) · castling",[6]],["Warrior (योद्धा) · tactics",[7,8]]]:
+ text(str(app.academy.xp())+" XP · "+str(app.academy.completed.size())+" of "+str(app.academy.lesson_count())+" exercises",22)
+ var meter=ProgressBar.new();meter.max_value=app.academy.lesson_count();meter.value=app.academy.completed.size();meter.show_percentage=false;meter.custom_minimum_size.y=8;content.add_child(meter)
+ for row in [["Recruit (पदाति) · movement",[0,1,2,3,4,5]],["Cavalry (अश्वारोही) · castling",[6]],["Warrior (योद्धा) · tactics",[7,8]],["Winning the game",[9]]]:
   var count:int=app.academy.count(row[1]);text(row[0]+"  "+str(count)+"/"+str(row[1].size()),18)
  text("Achievements",22)
  for item in [["First command",app.academy.completed.size()>0],["Know your army",app.academy.count([0,1,2,3,4,5])==6],["Tactical eye",app.academy.count([7,8])==2]]:
   text(("Earned · " if item[1] else "Not yet · ")+item[0],15)
  text("Saved on this device/browser. Replaying a lesson does not duplicate XP. Clearing app data removes this record.",12)
- action("Review lessons" if app.academy.completed.size()==9 else "Continue Learning","Return to your training ground",continue_learning,"learn",true)
+ action("Review lessons" if app.academy.completed.size()==app.academy.lesson_count() else "Continue Learning","Return to your training ground",continue_learning,"learn",true)
  button("Back",show_home)
 func show_openings():show_learn()
 func open_lessons(_category:String):show_learn()

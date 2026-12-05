@@ -9,9 +9,10 @@ const LESSONS=[
  {"title":"6 · King (राजा)","text":"The Raja moves one square in any direction, but never onto an attacked square. Kings cannot stand next to each other. When in check, you must escape check. Checkmate means there is no legal escape; the king is never captured.","fen":"k7/8/4r3/8/3K4/8/8/8 w - - 0 1","from":27,"targets":[],"task":"Tap d4. The rook on e6 attacks the e-file and sixth rank. Try a safe square."},
  {"title":"7 · Castling (कैसलिंग)","text":"Castling moves the king and rook together. Move your king two squares toward the rook; the rook moves to the square the king crossed. Neither may have moved before, all squares between them must be empty, and the king cannot start in check, cross check or finish in check. An attacked rook does not itself prevent castling.","fen":"4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1","from":4,"targets":[6,2],"task":"Tap e1, then g1 or c1. Watch the rook move too."},
  {"title":"8 · Pin (पिन)","text":"A pin ties a piece to something valuable behind it. Here the Haathi on e2 shields the Raja on e1 from the enemy rook on e8. This is an absolute pin: moving sideways would expose the king, so it is illegal. A relative pin protects a valuable piece other than the king; moving is legal but may lose material.","fen":"k3r3/8/8/8/8/8/4R3/4K3 w - - 0 1","from":12,"targets":[60],"task":"Tap e2. Notice that sideways moves are unavailable. Capture the pinning rook on e8."},
- {"title":"9 · Fork (फोर्क)","text":"A fork attacks two or more targets at once. Knights are especially good at this. In this position Nd5 attacks the king on c7 and rook on f6. Black must answer the check, giving White a chance to win the rook next.","fen":"8/2k5/5r2/8/8/2N5/8/6K1 w - - 0 1","from":18,"targets":[35],"task":"Move the knight from c3 to d5 to fork the king and rook."}
+ {"title":"9 · Fork (फोर्क)","text":"A fork attacks two or more targets at once. Knights are especially good at this. In this position Nd5 attacks the king on c7 and rook on f6. Black must answer the check, giving White a chance to win the rook next.","fen":"8/2k5/5r2/8/8/2N5/8/6K1 w - - 0 1","from":18,"targets":[35],"task":"Move the knight from c3 to d5 to fork the king and rook."},
+ {"title":"10 · How do we win at chess?","text":"Checkmate wins the game. The enemy king is in check and no legal move can save it.","fen":"k7/8/1QK5/8/8/8/8/8 w - - 0 1","from":41,"targets":[49],"task":"Can you give checkmate with your queen?"}
 ]
-var available: Array[int]=[0,1,2,3,4,5,6,7,8]
+var available: Array[int]=[0,1,2,3,4,5,6,7,8,9]
 var rules
 var lesson_index:=0
 var selected:=-1
@@ -57,7 +58,7 @@ func _ready():
  load_lesson(0)
 
 func set_category(category:String):
- available.assign([0,1,2,3,4,5,6] if category=="basics" else [7,8])
+ available.assign([0,1,2,3,4,5,6] if category=="basics" else [7,8,9])
  picker.clear()
  for index in available:picker.add_item(LESSONS[index].title,index)
  load_lesson(available[0])

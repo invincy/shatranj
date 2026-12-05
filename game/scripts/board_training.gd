@@ -2,6 +2,10 @@ extends CanvasLayer
 const Lessons=preload("res://scripts/chess_lessons.gd")
 const LessonVoice=preload("res://scripts/lesson_voice.gd")
 var voice
+const Mate=preload("res://scripts/checkmate_story.gd")
+var story=Mate.new()
+var language_button:Button
+var hint_button:Button
 var voice_status:Label
 var voice_mute:Button
 var app
@@ -51,7 +55,7 @@ func _ready():
  for key in ["game","notation","last_move","facing_by_square","cinematic","flipped","board_look","view_yaw","view_tilt","view_distance"]:saved[key]=app.get(key)
  var empty_notation:Array[String]=[]
  app.notation=empty_notation;app.last_move={};app.facing_by_square={};app.cinematic=false;app.flipped=false
- available=[0,1,2,3,4,5,6] if category=="basics" else [7,8]
+ available=[0,1,2,3,4,5,6] if category=="basics" else [7,8,9]
  panel=PanelContainer.new();panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);panel.anchor_left=.72;panel.offset_left=10;panel.offset_right=-12;panel.offset_top=24;panel.offset_bottom=-24;add_child(panel)
  panel.add_theme_stylebox_override("panel",app._style(Color("102326"),Color("8c734a"),4))
  var outer:=VBoxContainer.new();outer.add_theme_constant_override("separation",8);panel.add_child(outer)
@@ -63,10 +67,12 @@ func _ready():
  picker=OptionButton.new();picker.custom_minimum_size.y=44;picker.clip_text=true;picker.fit_to_longest_item=false;picker.clip_contents=true
  picker.add_theme_font_override("font",Labels.FONT);picker.get_popup().add_theme_font_override("font",Labels.FONT)
  for i in available:
-  var role=["p","r","b","n","q","k","k","r","n"][i]
+  var role=["p","r","b","n","q","k","k","r","n","q"][i]
   picker.add_icon_item(load("res://assets/icons/"+role+".svg"),Lessons.LESSONS[i].title,i)
  picker.add_theme_constant_override("icon_max_width",22)
  picker.item_selected.connect(func(item):load_lesson(picker.get_item_id(item)));top_bar=HBoxContainer.new();top_bar.add_theme_constant_override("separation",8);add_child(top_bar)
+ hint_button=app._button("Hint",func():story.hint=true;feedback.text="Try b7. Your king guards that square.")
+ top_bar.add_child(hint_button)
  picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL;top_bar.add_child(picker)
  picker_caption=Labels.label("",18);picker_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);picker_caption.offset_left=12;picker_caption.offset_right=-30;picker_caption.offset_top=7;picker.add_child(picker_caption)
  heading=Labels.label("",23);box.add_child(heading)
@@ -75,6 +81,10 @@ func _ready():
  voice=LessonVoice.new();voice.sound=app.sound;add_child(voice)
  voice_status=label("Hinglish narration",12);voice_status.modulate.a=.7;voice_status.visible=false;box.add_child(voice_status)
  var tools_row:=HBoxContainer.new();tools_row.add_theme_constant_override("separation",4);outer.add_child(tools_row)
+ language_button=Button.new();language_button.custom_minimum_size.y=44;language_button.tooltip_text="Change lesson language";tools_row.add_child(language_button)
+ language_button.pressed.connect(func():
+  if app.busy:return
+  story.language="gu" if story.language=="hi" else "hi";load_lesson(index))
  tools_row.add_child(icon_button("back", "Lesson list", app._show_academy))
  tools_row.add_child(icon_button("replay", "Replay guided lesson", func():load_lesson(index)))
  voice_mute=icon_button("sound", "Mute narration", func():pass);voice_mute.toggle_mode=true;voice_mute.button_pressed=LessonVoice.muted;tools_row.add_child(voice_mute)
@@ -122,6 +132,7 @@ func load_lesson(value:int):
  lesson_serial+=1;phase="demo";lesson_elapsed=0.0;motion_elapsed=0.0;pin_stage=""
  stop_camera()
  continue_prompt.hide()
+ hint_button.hide()
  index=value;complete=false;selected=false;practice_target=-1;visual_caption="";picker.select(available.find(index));next_button.disabled=true;next_button.visible=false
  var lesson:Dictionary=Lessons.LESSONS[index]
  app.game=app.Rules.new(lesson.fen)
@@ -130,10 +141,15 @@ func load_lesson(value:int):
  app.board_look=Vector3(0,.65,0);app._set_view(0,62 if index==7 else 48,13.2)
  app._marker(lesson.from,app.GOLD,false)
  var display:String=lesson.title.split(" · ")[1]
- var role=["p","r","b","n","q","k","k","r","n"][index]
+ var role=["p","r","b","n","q","k","k","r","n","q"][index]
  var title:String="[img=20x20]res://assets/icons/"+role+".svg[/img] "+Labels.format_name(display)
  heading.text=title;picker_caption.text=title;picker.text="";picker.icon=null
  portrait_view.show_piece(str(app.game.board[lesson.from]),lesson.from)
+ language_button.visible=index==9
+ if index==9:
+  language_button.text="GU" if story.language=="hi" else "HI"
+  progress.text=str(app.academy.count(available))+" / "+str(available.size())+" completed"
+  story.start(self);return
  feedback.text="Watch\n"+DEMO_CAPTIONS[index]
  if index==7:feedback.text="Your rook is a shield\nEnemy e8 → your rook e2 → king e1."
  progress.text=str(app.academy.count(available))+" / "+str(available.size())+" completed"
@@ -149,7 +165,10 @@ func tap(square:int):
  if phase!="practice" or app.busy or complete:return
  var lesson:Dictionary=Lessons.LESSONS[index]
  if square==lesson.from:
-  selected=true;app._select(square);feedback.text="Now tap a highlighted destination.\nGreen: move · Coral: capture";return
+  selected=true;app._select(square)
+  if index==9:
+   feedback.text="Which queen move gives checkmate?";return
+  feedback.text="Now tap a highlighted destination.\nGreen: move · Coral: capture";return
  if not selected:
   feedback.text="First tap the gold-marked piece on "+app.Rules.square_name(lesson.from)+".";return
  var legal:=false
@@ -163,6 +182,7 @@ func tap(square:int):
  feedback.text="Watch your piece move…";app._make_move(lesson.from,square)
 func move_finished():
  if phase=="leaving":return
+ if phase=="demo" and index==9:return
  if phase=="demo":
   finish_demonstration(lesson_serial);return
  if app.game.history.is_empty():return
@@ -171,8 +191,10 @@ func move_finished():
  next_button.text="Finish ✓" if index==available.back() else "Next →"
  continue_prompt.text="Well done!  Finish lessons ✓" if index==available.back() else "Well done!  Next lesson →"
  continue_prompt.show()
+ hint_button.hide()
  feedback.text="Well done! Tap the gold button to continue.\n"+("Both the Raja and Haathi moved together." if index==6 else ("Your Ghoda now attacks the king on c7 and the rook on f6." if index==8 else ("You removed the pinning rook and kept your Raja safe." if index==7 else "You made a legal move on the battlefield.")))
  progress.text=str(app.academy.count(available))+" / "+str(available.size())+" completed"
+ if index==9:feedback.text="Checkmate! Your king protects your queen on b7."
  if app.academy.save_failed:progress.text+=" · Could not save on this device"
  if index==8:
   app._marker(50,app.GOLD,false);app._marker(45,app.GOLD,false)
@@ -238,6 +260,9 @@ func narration_time()->float:
  return voice.player.get_playback_position() if voice and voice.player.playing else lesson_elapsed
 func _process(delta:float):
  lesson_elapsed+=delta
+ if index==9:
+  if phase=="demo":story.update(self)
+  return
  if phase in ["demo","demo_reset","waiting_cue"] and index!=7:
   var caption:String=VisualCues.cue(index,narration_time())[1]
   if caption!=visual_caption:
