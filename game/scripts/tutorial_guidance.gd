@@ -4,18 +4,51 @@ var icons:Dictionary={}
 func _ready():
  for role in ["p","r","b","n","q","k"]:icons[role]=load("res://assets/icons/"+role+".svg")
  mouse_filter=Control.MOUSE_FILTER_IGNORE
- set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-func _process(_delta):queue_redraw()
+ set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT);clip_contents=true
+func _process(_delta):
+ if is_instance_valid(training):
+  position=training.app.board_container.position;size=training.app.board_container.size
+ queue_redraw()
 func project(square:int,offset:=Vector3.ZERO)->Vector2:
  var app=training.app
- return app.board_container.position+app.camera.unproject_position(app._square_pos(square)+offset)*app.board_container.size/Vector2(app.viewport.size)
+ return app.camera.unproject_position(app._square_pos(square)+offset)*app.board_container.size/Vector2(app.viewport.size)
 func outline(square:int,color:Color):
  var points=PackedVector2Array()
  for offset in [Vector3(-.46,.08,-.46),Vector3(.46,.08,-.46),Vector3(.46,.08,.46),Vector3(-.46,.08,.46),Vector3(-.46,.08,-.46)]:points.append(project(square,offset))
  draw_polyline(points,color,3.0,true)
+func arrow_path(squares:Array,color:Color):
+ if squares.size()<2:return
+ var points=PackedVector2Array()
+ for square in squares:points.append(project(int(square),Vector3(0,.09,0)))
+ draw_polyline(points,Color(0,0,0,.65),5.0,true)
+ draw_polyline(points,color,2.5,true)
+ var end=points[-1];var direction=(end-points[-2]).normalized()
+ draw_line(end,end-direction.rotated(.5)*10,color,2.5,true)
+ draw_line(end,end-direction.rotated(-.5)*10,color,2.5,true)
+func draw_explanation():
+ var index:int=training.index
+ var color=Color("f2d38a");color.a=.82
+ if index==7:
+  draw_pin();return
+ if training.phase in ["demo","demo_reset","waiting_cue"]:
+  var cue=training.VisualCues.cue(index,training.narration_time())
+  if index==5 and training.narration_time()>=4.37:color=Color(1,.42,.34,.82)
+  for path in cue[2]:arrow_path(path,Color("9ff1bf") if index==6 and path[0]==7 else color)
+  for square in cue[3]:outline(square,color)
+ elif training.practice_target>=0:
+  var lesson=training.Lessons.LESSONS[index]
+  arrow_path(training.VisualCues.path(lesson.from,training.practice_target,index in [3,8]),color)
+  outline(training.practice_target,color)
+  if index==6:arrow_path([7,5] if training.practice_target==6 else [0,3],Color("9ff1bf"))
+ if index==5 and training.phase=="practice":
+  for route in training.VisualCues.cue(5,10.0)[2]:arrow_path(route,Color(1,.42,.34,.65))
+ if index==8 and (training.narration_time()>=5.07 or training.complete):
+  arrow_path(training.VisualCues.path(35,50,true),Color("ffb09c"))
+  arrow_path(training.VisualCues.path(35,45,true),Color("ffb09c"))
+  outline(50,Color("ffb09c"));outline(45,Color("ffb09c"))
 func _draw():
- if is_instance_valid(training) and training.index==7 and training.phase in ["demo","practice"]:
-  draw_pin()
+ if not is_instance_valid(training) or training.phase=="leaving":return
+ draw_explanation()
  if not is_instance_valid(training) or training.phase!="practice" or training.app.busy:return
  var app=training.app
  var lesson=training.Lessons.LESSONS[training.index]
@@ -35,7 +68,7 @@ func _draw():
   draw_arc(point,pulse,0,TAU,48,color,2.0,true)
  # A compact prompt at the board edge, never over the piece's head/body.
  var font=ThemeDB.fallback_font
- var bounds=app.board_container.get_global_rect()
+ var bounds=Rect2(Vector2.ZERO,size)
  var font_size=14
  var text_size=font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size)
  var box_size=text_size+Vector2(20,14)
@@ -52,6 +85,8 @@ func draw_pin():
  var shield=project(12,Vector3(0,.09,0))
  var king=project(4,Vector3(0,.09,0))
  var exposed=training.pin_stage=="exposed"
+ if training.complete:
+  arrow_path([12,60],gold);outline(60,gold);outline(4,gold);return
  if training.pin_stage=="capture":
   draw_line(shield,enemy,gold,3,true);outline(60,gold);outline(4,gold);return
  draw_line(enemy,king if exposed else shield,red,3,true)
