@@ -4,6 +4,7 @@ const LessonVoice=preload("res://scripts/lesson_voice.gd")
 var voice
 const Mate=preload("res://scripts/checkmate_story.gd")
 var story=Mate.new()
+var study=preload("res://scripts/army_study.gd").new()
 var language_button:Button
 var hint_button:Button
 var voice_status:Label
@@ -55,7 +56,7 @@ func _ready():
  for key in ["game","notation","last_move","facing_by_square","cinematic","flipped","board_look","view_yaw","view_tilt","view_distance"]:saved[key]=app.get(key)
  var empty_notation:Array[String]=[]
  app.notation=empty_notation;app.last_move={};app.facing_by_square={};app.cinematic=false;app.flipped=false
- available=[0,1,2,3,4,5,6] if category=="basics" else [7,8,9]
+ available=Lessons.ORDER.duplicate() if category=="basics" or start_index in [10,9,11] else [7,8]
  panel=PanelContainer.new();panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);panel.anchor_left=.72;panel.offset_left=10;panel.offset_right=-12;panel.offset_top=24;panel.offset_bottom=-24;add_child(panel)
  panel.add_theme_stylebox_override("panel",app._style(Color("102326"),Color("8c734a"),4))
  var outer:=VBoxContainer.new();outer.add_theme_constant_override("separation",8);panel.add_child(outer)
@@ -67,7 +68,7 @@ func _ready():
  picker=OptionButton.new();picker.custom_minimum_size.y=44;picker.clip_text=true;picker.fit_to_longest_item=false;picker.clip_contents=true
  picker.add_theme_font_override("font",Labels.FONT);picker.get_popup().add_theme_font_override("font",Labels.FONT)
  for i in available:
-  var role=["p","r","b","n","q","k","k","r","n","q"][i]
+  var role=Lessons.ROLES[i]
   picker.add_icon_item(load("res://assets/icons/"+role+".svg"),Lessons.LESSONS[i].title,i)
  picker.add_theme_constant_override("icon_max_width",22)
  picker.item_selected.connect(func(item):load_lesson(picker.get_item_id(item)));top_bar=HBoxContainer.new();top_bar.add_theme_constant_override("separation",8);add_child(top_bar)
@@ -141,11 +142,15 @@ func load_lesson(value:int):
  app.board_look=Vector3(0,.65,0);app._set_view(0,62 if index==7 else 48,13.2)
  app._marker(lesson.from,app.GOLD,false)
  var display:String=lesson.title.split(" · ")[1]
- var role=["p","r","b","n","q","k","k","r","n","q"][index]
+ var role=Lessons.ROLES[index]
  var title:String="[img=20x20]res://assets/icons/"+role+".svg[/img] "+Labels.format_name(display)
  heading.text=title;picker_caption.text=title;picker.text="";picker.icon=null
+ portrait_view.show()
  portrait_view.show_piece(str(app.game.board[lesson.from]),lesson.from)
  language_button.visible=index==9
+ voice_mute.visible=index<10
+ if index>=10:
+  study.start(self);return
  if index==9:
   language_button.text="GU" if story.language=="hi" else "HI"
   progress.text=str(app.academy.count(available))+" / "+str(available.size())+" completed"
@@ -162,6 +167,8 @@ func play_narration():
  voice_status.visible=not playing
  voice_status.text="Hinglish narration" if playing else "Audio unavailable — follow the written lesson"
 func tap(square:int):
+ if phase=="explore":
+  study.tap(self,square);return
  if phase!="practice" or app.busy or complete:return
  var lesson:Dictionary=Lessons.LESSONS[index]
  if square==lesson.from:
@@ -186,6 +193,9 @@ func move_finished():
  if phase=="demo":
   finish_demonstration(lesson_serial);return
  if app.game.history.is_empty():return
+ finish_exercise()
+
+func finish_exercise():
  app.academy.finish(index)
  phase="complete";complete=true;selected=false;completed[index]=true;next_button.disabled=false;next_button.visible=true
  next_button.text="Finish ✓" if index==available.back() else "Next →"
@@ -260,6 +270,7 @@ func narration_time()->float:
  return voice.player.get_playback_position() if voice and voice.player.playing else lesson_elapsed
 func _process(delta:float):
  lesson_elapsed+=delta
+ if index>=10:return
  if index==9:
   if phase=="demo":story.update(self)
   return
