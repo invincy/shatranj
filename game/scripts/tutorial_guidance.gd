@@ -23,7 +23,7 @@ func _process(_delta):
  var cue:Array=[]
  if t.index<9 and t.index!=7 and t.phase in ["demo","demo_reset","waiting_cue"]:
   cue=t.VisualCues.cue(t.index,t.narration_time())
- var state=[t.index,t.phase,t.pin_stage,t.selected,t.practice_target,t.app.busy,t.story.beat,t.story.hint,cue,t.index==8 and t.narration_time()>=5.07]
+ var state=[t.study.step,t.index,t.phase,t.pin_stage,t.selected,t.practice_target,t.app.busy,t.story.beat,t.story.hint,cue,t.index==8 and t.narration_time()>=5.07]
  if state==previous:return
  previous=state
  var routes:Array=[]
@@ -37,6 +37,18 @@ func _process(_delta):
 func describe(routes:Array,frames:Array,cue:Array):
  var t=training
  var lesson=t.Lessons.LESSONS[t.index]
+ if t.index==t.opening.LESSON:
+  if t.phase=="meet_army":frames.append_array([[0,Ink.GOLD],[7,Ink.GOLD]])
+  if t.phase=="meet_demo":routes.append([[0,24],Ink.GOLD])
+  if t.phase in ["meet_select","meet_move"]:frames.append([7,Ink.GOLD])
+  if t.phase=="meet_move":
+   for dest in t.opening.targets:frames.append([dest,Ink.LIGHT])
+  if t.practice_target>=0:routes.append([[7,t.practice_target],Ink.GOLD])
+  return
+ if t.index>=10:
+  if t.phase=="explore" and not (t.index==10 and t.study.step==6):
+   for square in t.study.squares:frames.append([square,Ink.GOLD])
+  return
  if t.index==7:
   var exposed=t.pin_stage=="exposed"
   if t.complete or t.pin_stage=="capture":

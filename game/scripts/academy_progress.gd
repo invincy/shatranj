@@ -17,7 +17,7 @@ func finish(index:int):
  completed[index]=true
  var config=ConfigFile.new();config.set_value("academy","completed",completed.keys());save_failed=config.save(path)!=OK
 func next_lesson()->int:
- for index in range(lesson_count()):
+ for index in preload("res://scripts/chess_lessons.gd").ORDER:
   if not completed.has(index):return index
  return 0
 func xp()->int:return completed.size()*25
