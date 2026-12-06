@@ -17,7 +17,7 @@ func run():
  var lessons=0
  for button in menu.action_buttons:
   if button.has_meta("lesson_index"):lessons+=1
- assert(lessons==9)
+ assert(lessons==app.academy.lesson_count())
  menu.show_home();menu.action_buttons[1].pressed.emit();assert(menu.screen=="play")
  menu.show_home();menu.action_buttons[2].pressed.emit();assert(menu.screen=="challenges")
  app._home_play(false);root.size=Vector2i(414,896);await create_timer(.5).timeout;await snap("battle")
