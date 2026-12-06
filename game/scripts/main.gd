@@ -641,6 +641,7 @@ func _sync_pieces() -> void:
 				line.rotation.y=atan2(end.x-start.x,end.z-start.z); markers.append(line)
 
 func _marker(square: int, color: Color, dot: bool) -> void:
+	if is_instance_valid(training) and training.phase!="leaving":return
 	var ob:=MeshInstance3D.new(); var m:=_mat(color)
 	m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	if dot:
