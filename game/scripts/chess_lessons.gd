@@ -1,7 +1,7 @@
 extends VBoxContainer
 const Rules=preload("res://scripts/chess_rules.gd")
-const ORDER=[0,1,2,3,4,5,10,9,11,6,7,8]
-const ROLES=["p","r","b","n","q","k","k","r","n","q","p","k"]
+const ORDER=[12,0,1,2,3,4,5,10,9,11,6,7,8]
+const ROLES=["p","r","b","n","q","k","k","r","n","q","p","k","r"]
 const LESSONS=[
  {"title":"1 · Pawn (प्यादा)","text":"Pawns move one square forward. From their starting square they may move two if both squares are empty. They capture one square diagonally forward, never straight ahead. On the last rank, promote to a queen, rook, bishop or knight. En passant is a special capture available immediately after an adjacent enemy pawn advances two squares.","fen":"k7/8/8/8/8/3p4/4P3/7K w - - 0 1","from":12,"targets":[20,28,19],"task":"Tap e2, then try a highlighted advance or the capture on d3."},
  {"title":"2 · Rook (हाथी)","text":"The Haathi moves any number of squares along a rank or file: horizontally or vertically. It cannot jump over another piece. Capture an enemy by landing on its square.","fen":"k7/8/8/8/3R4/8/8/7K w - - 0 1","from":27,"targets":[],"task":"Tap d4 and try any highlighted straight move."},
@@ -14,7 +14,8 @@ const LESSONS=[
  {"title":"12 · Fork (फोर्क)","text":"A fork attacks two or more targets at once. Knights are especially good at this. In this position Nd5 attacks the king on c7 and rook on f6. Black must answer the check, giving White a chance to win the rook next.","fen":"8/2k5/5r2/8/8/2N5/8/6K1 w - - 0 1","from":18,"targets":[35],"task":"Move the knight from c3 to d5 to fork the king and rook."},
  {"title":"8 · How do we win at chess?","text":"Checkmate wins the game. The enemy king is in check and no legal move can save it.","fen":"k7/8/1QK5/8/8/8/8/8 w - - 0 1","from":41,"targets":[49],"task":"Can you give checkmate with your queen?"},
  {"title":"7 · Meet your army","text":"Count your army and compare trades.","fen":"","from":8,"targets":[],"task":"Tap a pawn."},
- {"title":"9 · The three stages","text":"Explore the opening, middlegame and endgame.","fen":"","from":1,"targets":[],"task":"Find a knight."}
+ {"title":"9 · The three stages","text":"Explore the opening, middlegame and endgame.","fen":"","from":1,"targets":[],"task":"Find a knight."},
+ {"title":"Welcome · Meet your elephant","text":"See both elephants and command one of them.","fen":"","from":0,"targets":[],"task":"Choose your lesson language."}
 ]
 var available: Array[int]=[0,1,2,3,4,5,6,7,8,9]
 var rules

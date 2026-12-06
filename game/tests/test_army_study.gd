@@ -8,6 +8,7 @@ func run():
  await process_frame
  var original=app.game
  app.academy.completed.clear()
+ app.academy.completed[12]=true
  for i in range(6):app.academy.completed[i]=true
  assert(app.academy.next_lesson()==10)
  app._begin_training("tactics",10)

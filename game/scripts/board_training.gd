@@ -4,6 +4,7 @@ const LessonVoice=preload("res://scripts/lesson_voice.gd")
 var voice
 const Mate=preload("res://scripts/checkmate_story.gd")
 var story=Mate.new()
+var opening=preload("res://scripts/elephant_opening.gd").new()
 var study=preload("res://scripts/army_study.gd").new()
 var language_button:Button
 var hint_button:Button
@@ -56,7 +57,7 @@ func _ready():
  for key in ["game","notation","last_move","facing_by_square","cinematic","flipped","board_look","view_yaw","view_tilt","view_distance"]:saved[key]=app.get(key)
  var empty_notation:Array[String]=[]
  app.notation=empty_notation;app.last_move={};app.facing_by_square={};app.cinematic=false;app.flipped=false
- available=Lessons.ORDER.duplicate() if category=="basics" or start_index in [10,9,11] else [7,8]
+ available=Lessons.ORDER.duplicate() if category=="basics" or start_index in [10,9,11,12] else [7,8]
  panel=PanelContainer.new();panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);panel.anchor_left=.72;panel.offset_left=10;panel.offset_right=-12;panel.offset_top=24;panel.offset_bottom=-24;add_child(panel)
  panel.add_theme_stylebox_override("panel",app._style(Color("102326"),Color("8c734a"),4))
  var outer:=VBoxContainer.new();outer.add_theme_constant_override("separation",8);panel.add_child(outer)
@@ -78,6 +79,7 @@ func _ready():
  picker_caption=Labels.label("",18);picker_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);picker_caption.offset_left=12;picker_caption.offset_right=-30;picker_caption.offset_top=7;picker.add_child(picker_caption)
  heading=Labels.label("",23);box.add_child(heading)
  feedback=label("",16);box.add_child(feedback)
+ opening.setup(self,box)
  progress=label("",12);box.add_child(progress)
  voice=LessonVoice.new();voice.sound=app.sound;add_child(voice)
  voice_status=label("Hinglish narration",12);voice_status.modulate.a=.7;voice_status.visible=false;box.add_child(voice_status)
@@ -134,6 +136,10 @@ func load_lesson(value:int):
  stop_camera()
  continue_prompt.hide()
  hint_button.hide()
+ opening.hide_controls()
+ feedback.remove_theme_font_override("font")
+ next_button.remove_theme_font_override("font")
+ continue_prompt.remove_theme_font_override("font")
  index=value;complete=false;selected=false;practice_target=-1;visual_caption="";picker.select(available.find(index));next_button.disabled=true;next_button.visible=false
  var lesson:Dictionary=Lessons.LESSONS[index]
  app.game=app.Rules.new(lesson.fen)
@@ -148,7 +154,9 @@ func load_lesson(value:int):
  portrait_view.show()
  portrait_view.show_piece(str(app.game.board[lesson.from]),lesson.from)
  language_button.visible=index==9
- voice_mute.visible=index<10
+ voice_mute.visible=index<10 or index==opening.LESSON
+ if index==opening.LESSON:
+  opening.begin(self);return
  if index>=10:
   study.start(self);return
  if index==9:
@@ -167,6 +175,8 @@ func play_narration():
  voice_status.visible=not playing
  voice_status.text="Hinglish narration" if playing else "Audio unavailable — follow the written lesson"
 func tap(square:int):
+ if index==opening.LESSON:
+  opening.tap(self,square);return
  if phase=="explore":
   study.tap(self,square);return
  if phase!="practice" or app.busy or complete:return
@@ -189,6 +199,9 @@ func tap(square:int):
  feedback.text="Watch your piece move…";app._make_move(lesson.from,square)
 func move_finished():
  if phase=="leaving":return
+ if index==opening.LESSON:
+  if phase=="meet_arrival":opening.finish(self)
+  return
  if phase=="demo" and index==9:return
  if phase=="demo":
   finish_demonstration(lesson_serial);return
@@ -270,6 +283,8 @@ func narration_time()->float:
  return voice.player.get_playback_position() if voice and voice.player.playing else lesson_elapsed
 func _process(delta:float):
  lesson_elapsed+=delta
+ if index==opening.LESSON:
+  opening.update(self,delta);return
  if index>=10:return
  if index==9:
   if phase=="demo":story.update(self)

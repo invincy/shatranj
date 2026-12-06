@@ -122,9 +122,10 @@ func show_learn():
  if app.academy.completed.size()<lessons.size():
   action("Continue Learning" if not app.academy.completed.is_empty() else "Start Learning",lessons[next].title.split(" · ")[1],continue_learning,"learn",true)
  text("Your lessons · "+str(app.academy.completed.size())+"/"+str(lessons.size())+" completed",20)
- var subtitles=["Forward moves and diagonal captures","Straight lines and captures","Diagonals and captures","L-shaped jumps","Straight and diagonal moves","Safe squares and check","Move king and rook together","Why a pinned piece cannot move aside","Attack two targets at once","From check to your first checkmate","Count your pieces and compare their values","Opening, middlegame and endgame"]
+ var subtitles=["Forward moves and diagonal captures","Straight lines and captures","Diagonals and captures","L-shaped jumps","Straight and diagonal moves","Safe squares and check","Move king and rook together","Why a pinned piece cannot move aside","Attack two targets at once","From check to your first checkmate","Count your pieces and compare their values","Opening, middlegame and endgame","Meet the rook and make your first move"]
  for index in preload("res://scripts/chess_lessons.gd").ORDER:
-  if index==0:text("Pieces and movement",18)
+  if index==12:text("Your first move",18)
+  elif index==0:text("Pieces and movement",18)
   elif index==10:text("Your starting army",18)
   elif index==11:text("Playing a match",18)
   elif index==6:text("Special moves",18)
@@ -152,7 +153,7 @@ func show_progress():
  screen="progress";clear();text("Your academy record",38)
  text(str(app.academy.xp())+" XP · "+str(app.academy.completed.size())+" of "+str(app.academy.lesson_count())+" exercises",22)
  var meter=ProgressBar.new();meter.max_value=app.academy.lesson_count();meter.value=app.academy.completed.size();meter.show_percentage=false;meter.custom_minimum_size.y=8;content.add_child(meter)
- for row in [["Recruit (पदाति) · movement",[0,1,2,3,4,5]],["Cavalry (अश्वारोही) · castling",[6]],["Warrior (योद्धा) · tactics",[7,8]],["Your army and the game",[10,9,11]]]:
+ for row in [["Recruit (पदाति) · movement",[0,1,2,3,4,5]],["Cavalry (अश्वारोही) · castling",[6]],["Warrior (योद्धा) · tactics",[7,8]],["Your army and the game",[12,10,9,11]]]:
   var count:int=app.academy.count(row[1]);text(row[0]+"  "+str(count)+"/"+str(row[1].size()),18)
  text("Achievements",22)
  for item in [["First command",app.academy.completed.size()>0],["Know your army",app.academy.count([0,1,2,3,4,5])==6],["Tactical eye",app.academy.count([7,8])==2]]:

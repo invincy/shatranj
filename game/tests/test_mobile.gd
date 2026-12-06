@@ -13,7 +13,7 @@ func run():
  app.mobile_layout.toggle();check(app.ui_side.visible and app.ui_side.position.x>=0,"controls drawer opens inside screen")
  app.mobile_layout.toggle();check(not app.ui_side.visible,"drawer closes")
  var original=app.game
- app._begin_training("basics");await process_frame
+ app._begin_training("basics",0);await process_frame
  check(app.training.panel.position.y>=app.board_container.size.y,"portrait lesson is below board")
  while app.training.phase!="practice":await process_frame
  var click:=InputEventMouseButton.new();click.button_index=MOUSE_BUTTON_LEFT;click.pressed=true

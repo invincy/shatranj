@@ -5,7 +5,7 @@ func run():
  app.intro_enabled = false
  root.add_child(app)
  await process_frame
- app._begin_training("basics")
+ app._begin_training("basics",0)
  for size in [Vector2i(1280, 800), Vector2i(414, 896), Vector2i(896, 414), Vector2i(320, 640)]:
   root.size = size
   await process_frame
