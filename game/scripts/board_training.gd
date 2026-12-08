@@ -4,9 +4,8 @@ const LessonVoice=preload("res://scripts/lesson_voice.gd")
 var voice
 const Mate=preload("res://scripts/checkmate_story.gd")
 var story=Mate.new()
-var opening=preload("res://scripts/elephant_opening.gd").new()
+var opening=preload("res://scripts/army_welcome.gd").new()
 var study=preload("res://scripts/army_study.gd").new()
-var language_button:Button
 var hint_button:Button
 var voice_status:Label
 var voice_mute:Button
@@ -79,15 +78,10 @@ func _ready():
  picker_caption=Labels.label("",18);picker_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);picker_caption.offset_left=12;picker_caption.offset_right=-30;picker_caption.offset_top=7;picker.add_child(picker_caption)
  heading=Labels.label("",23);box.add_child(heading)
  feedback=label("",16);box.add_child(feedback)
- opening.setup(self,box)
  progress=label("",12);box.add_child(progress)
  voice=LessonVoice.new();voice.sound=app.sound;add_child(voice)
  voice_status=label("Hinglish narration",12);voice_status.modulate.a=.7;voice_status.visible=false;box.add_child(voice_status)
  var tools_row:=HBoxContainer.new();tools_row.add_theme_constant_override("separation",4);outer.add_child(tools_row)
- language_button=Button.new();language_button.custom_minimum_size.y=44;language_button.tooltip_text="Change lesson language";tools_row.add_child(language_button)
- language_button.pressed.connect(func():
-  if app.busy:return
-  story.language="gu" if story.language=="hi" else "hi";load_lesson(index))
  tools_row.add_child(icon_button("back", "Lesson list", app._show_academy))
  tools_row.add_child(icon_button("replay", "Replay guided lesson", func():load_lesson(index)))
  voice_mute=icon_button("sound", "Mute narration", func():pass);voice_mute.toggle_mode=true;voice_mute.button_pressed=LessonVoice.muted;tools_row.add_child(voice_mute)
@@ -136,7 +130,6 @@ func load_lesson(value:int):
  stop_camera()
  continue_prompt.hide()
  hint_button.hide()
- opening.hide_controls()
  feedback.remove_theme_font_override("font")
  next_button.remove_theme_font_override("font")
  continue_prompt.remove_theme_font_override("font")
@@ -153,14 +146,13 @@ func load_lesson(value:int):
  heading.text=title;picker_caption.text=title;picker.text="";picker.icon=null
  portrait_view.show()
  portrait_view.show_piece(str(app.game.board[lesson.from]),lesson.from)
- language_button.visible=index==9
  voice_mute.visible=index<10 or index==opening.LESSON
  if index==opening.LESSON:
   opening.begin(self);return
  if index>=10:
   study.start(self);return
  if index==9:
-  language_button.text="GU" if story.language=="hi" else "HI"
+  story.language=app.lesson_language
   progress.text=str(app.academy.count(available))+" / "+str(available.size())+" completed"
   story.start(self);return
  feedback.text="Watch\n"+DEMO_CAPTIONS[index]
@@ -171,7 +163,7 @@ func load_lesson(value:int):
 func play_narration():
  if LessonVoice.muted or app.sound.muted:
   voice.stop();voice_status.text="Voice muted";return
- var playing:bool=voice.play_lesson(index)
+ var playing:bool=voice.play_lesson(index,app.lesson_language)
  voice_status.visible=not playing
  voice_status.text="Hinglish narration" if playing else "Audio unavailable — follow the written lesson"
 func tap(square:int):
@@ -185,7 +177,7 @@ func tap(square:int):
   selected=true;app._select(square)
   if index==9:
    feedback.text="Which queen move gives checkmate?";return
-  feedback.text="Now tap a highlighted destination.\nGreen: move · Coral: capture";return
+  feedback.text="Now tap a highlighted destination.\nGold: move · Coral: capture";return
  if not selected:
   feedback.text="First tap the gold-marked piece on "+app.Rules.square_name(lesson.from)+".";return
  var legal:=false
@@ -200,7 +192,6 @@ func tap(square:int):
 func move_finished():
  if phase=="leaving":return
  if index==opening.LESSON:
-  if phase=="meet_arrival":opening.finish(self)
   return
  if phase=="demo" and index==9:return
  if phase=="demo":
@@ -284,7 +275,7 @@ func narration_time()->float:
 func _process(delta:float):
  lesson_elapsed+=delta
  if index==opening.LESSON:
-  opening.update(self,delta);return
+  opening.update(self);return
  if index>=10:return
  if index==9:
   if phase=="demo":story.update(self)

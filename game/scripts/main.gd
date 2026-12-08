@@ -40,6 +40,15 @@ var scene_environment: Environment
 var piece_badges: Control
 var theme_index := 1
 var training
+var lesson_language:=""
+var language_path:="user://language.cfg"
+func save_language(value:String):
+	if value not in ["hi","gu"]:return
+	lesson_language=value
+	var config=ConfigFile.new()
+	config.set_value("game","language",value)
+	config.save(language_path)
+
 var academy=preload("res://scripts/academy_progress.gd").new()
 var mobile_layout
 var graphics_quality:=2
@@ -111,8 +120,12 @@ func _ready() -> void:
 	if graphics_config.load("user://graphics.cfg")==OK:graphics_quality=clampi(int(graphics_config.get_value("graphics","quality",2)),0,2)
 	var cinema_config:=ConfigFile.new()
 	if cinema_config.load("user://cinematic.cfg")==OK:cinematic=bool(cinema_config.get_value("capture","enabled",true))
+	var language_config=ConfigFile.new()
+	if language_config.load(language_path)==OK:
+		var code=language_config.get_value("game","language","")
+		if code in ["hi","gu"]:lesson_language=code
 	academy.load_progress()
-	ThemeDB.get_default_theme().default_font.fallbacks=[preload("res://assets/fonts/NotoSansDevanagari.ttf")]
+	ThemeDB.get_default_theme().default_font.fallbacks=[preload("res://assets/fonts/NotoSansDevanagari.ttf"),preload("res://assets/fonts/NotoSansGujarati.ttf")]
 	_configure_display()
 	Engine.max_fps=30
 	qa=OS.get_cmdline_user_args().has("--qa")
@@ -1484,6 +1497,7 @@ func _build_ui() -> void:
 	study_box.add_child(_button("Oont encounter",_encounter_study.bind("b")))
 	study_box.add_child(_button("Armour colours",_armour_study))
 	box.add_child(_button("Claim draw",_claim_draw))
+	view_box.add_child(_button("Language · हिन्दी / ગુજરાતી",func():_show_home();home_menu.show_language()))
 	view_box.add_child(_label("Graphics quality",16,LIGHT))
 	var quality:=OptionButton.new()
 	for quality_title in ["Battery Saver","Balanced","Sharp"]:quality.add_item(quality_title)

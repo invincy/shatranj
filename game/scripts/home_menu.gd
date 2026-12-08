@@ -56,7 +56,26 @@ func button(label:String,callback:Callable,icon_name:String=""):
  var b=app._button(label,callback);b.alignment=HORIZONTAL_ALIGNMENT_LEFT;b.custom_minimum_size.y=54;b.add_theme_font_size_override("font_size",17)
  b.icon=load("res://assets/ui/"+icon_name+".svg");b.add_theme_constant_override("h_separation",20);b.add_theme_constant_override("icon_max_width",30)
  b.add_theme_stylebox_override("normal",StyleBoxEmpty.new());b.add_theme_color_override("font_color",app.LIGHT);b.add_theme_color_override("font_hover_color",app.GOLD);content.add_child(b)
+func show_language():
+ screen="language"
+ clear()
+ settings.hide()
+ text("Shatranj",38)
+ text("भाषा चुनें · ભાષા પસંદ કરો",20)
+ for code in ["hi","gu"]:
+  var b=app._button("हिन्दी" if code=="hi" else "ગુજરાતી",select_language.bind(code))
+  b.add_theme_font_override("font",preload("res://assets/fonts/NotoSansDevanagari.ttf") if code=="hi" else preload("res://assets/fonts/NotoSansGujarati.ttf"))
+  content.add_child(b)
+
+func select_language(code:String):
+ app.save_language(code)
+ show_home()
+
 func show_home():
+ if app.lesson_language.is_empty():
+  show_language()
+  return
+ settings.show()
  screen="home";clear();scroll.hide();veil.hide()
  if is_instance_valid(hero):hero.queue_free()
  hero=Control.new();hero.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);get_child(0).add_child(hero);hero.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -122,9 +141,9 @@ func show_learn():
  if app.academy.completed.size()<lessons.size():
   action("Continue Learning" if not app.academy.completed.is_empty() else "Start Learning",lessons[next].title.split(" · ")[1],continue_learning,"learn",true)
  text("Your lessons · "+str(app.academy.completed.size())+"/"+str(lessons.size())+" completed",20)
- var subtitles=["Forward moves and diagonal captures","Straight lines and captures","Diagonals and captures","L-shaped jumps","Straight and diagonal moves","Safe squares and check","Move king and rook together","Why a pinned piece cannot move aside","Attack two targets at once","From check to your first checkmate","Count your pieces and compare their values","Opening, middlegame and endgame","Meet the rook and make your first move"]
+ var subtitles=["Forward moves and diagonal captures","Straight lines and captures","Diagonals and captures","L-shaped jumps","Straight and diagonal moves","Safe squares and check","Move king and rook together","Why a pinned piece cannot move aside","Attack two targets at once","From check to your first checkmate","Count your pieces and compare their values","Opening, middlegame and endgame","Meet both armies and discover how to win"]
  for index in preload("res://scripts/chess_lessons.gd").ORDER:
-  if index==12:text("Your first move",18)
+  if index==12:text("Welcome to chess",18)
   elif index==0:text("Pieces and movement",18)
   elif index==10:text("Your starting army",18)
   elif index==11:text("Playing a match",18)

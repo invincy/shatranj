@@ -15,7 +15,7 @@ const LESSONS=[
  {"title":"8 · How do we win at chess?","text":"Checkmate wins the game. The enemy king is in check and no legal move can save it.","fen":"k7/8/1QK5/8/8/8/8/8 w - - 0 1","from":41,"targets":[49],"task":"Can you give checkmate with your queen?"},
  {"title":"7 · Meet your army","text":"Count your army and compare trades.","fen":"","from":8,"targets":[],"task":"Tap a pawn."},
  {"title":"9 · The three stages","text":"Explore the opening, middlegame and endgame.","fen":"","from":1,"targets":[],"task":"Find a knight."},
- {"title":"Welcome · Meet your elephant","text":"See both elephants and command one of them.","fen":"","from":0,"targets":[],"task":"Choose your lesson language."}
+ {"title":"Welcome · What is chess?","text":"Meet the two armies and find the opposing king.","fen":"","from":0,"targets":[],"task":"Find the opposing king."}
 ]
 var available: Array[int]=[0,1,2,3,4,5,6,7,8,9]
 var rules

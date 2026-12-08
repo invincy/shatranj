@@ -5,7 +5,7 @@ func snap(name:String):
  root.get_texture().get_image().save_png("user://royal-title-"+name+".png")
 func run():
  var app=load("res://scripts/main.gd").new();app.intro_enabled=false;app.academy.path="user://title-test.cfg";root.add_child(app);await process_frame
- app._show_home();var menu=app.home_menu
+ app.lesson_language="hi";app._show_home();var menu=app.home_menu
  for dimensions in [Vector2i(414,896),Vector2i(320,640),Vector2i(896,414),Vector2i(1280,800)]:
   root.size=dimensions;await create_timer(.5).timeout
   assert(menu.hero_controls.position.y>=dimensions.y*.5)
