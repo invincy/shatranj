@@ -376,7 +376,7 @@ func _build_world() -> void:
 	sun.directional_shadow_max_distance=32; world.add_child(sun)
 	# A soft fill reaches characters only, keeping the battlefield contrast intact.
 	var piece_fill=DirectionalLight3D.new();piece_fill.name="PieceFill";piece_fill.rotation_degrees=Vector3(-28,145,0);piece_fill.light_energy=.32;piece_fill.light_color=Color("dce8f1");piece_fill.light_cull_mask=2;piece_fill.shadow_enabled=false;world.add_child(piece_fill)
-	var board_key:=DirectionalLight3D.new();board_key.name="BoardKey";board_key.rotation_degrees=Vector3(-58,-28,0);board_key.light_color=Color("fff0d8");board_key.light_energy=1.0;board_key.light_cull_mask=6;board_key.shadow_enabled=true;board_key.shadow_opacity=.42;board_key.directional_shadow_max_distance=20;world.add_child(board_key)
+	var board_key:=DirectionalLight3D.new();board_key.name="BoardKey";board_key.rotation_degrees=Vector3(-58,-28,0);board_key.light_color=Color("fff0d8");board_key.light_energy=.34;board_key.light_cull_mask=4;board_key.shadow_enabled=true;board_key.shadow_opacity=.42;board_key.directional_shadow_max_distance=20;world.add_child(board_key)
 	_box(world,Vector3(200,.10,200),Vector3(0,-.86,0),_mat(Color("101116")))
 	court=COURT.build(world)
 	battlefield=preload("res://scripts/battlefield.gd").build(world); battlefield.visible=false
@@ -1316,19 +1316,19 @@ func _change_theme(index: int) -> void:
 	for frame in board_frame:frame.layers=5
 	for i in range(board_frame.size()): board_frame[i].material_override=_mat(Color(frame_colors[i]),.15) if index==0 else _stone(Color(frame_colors[i]))
 	scene_environment.background_mode=Environment.BG_COLOR
-	scene_environment.background_color=Color("080d17") if index==0 else Color("0c1720")
+	scene_environment.background_color=Color("080d17") if index==0 else Color("23303a")
 	scene_environment.fog_density=.009 if index==0 else .006
-	scene_environment.fog_light_color=Color("29252a") if index==0 else Color("172a31")
-	scene_environment.ambient_light_energy=.46 if index==0 else .22
-	scene_environment.ambient_light_color=Color("b9c5d1") if index==0 else Color("829daf")
+	scene_environment.fog_light_color=Color("29252a") if index==0 else Color("314249")
+	scene_environment.ambient_light_energy=.46 if index==0 else .52
+	scene_environment.ambient_light_color=Color("b9c5d1") if index==0 else Color("a4b3bd")
 	var sunlight:=world.get_node("BattleSun") as DirectionalLight3D
 	sunlight.rotation_degrees=Vector3(-52,-28,0) if index==0 else Vector3(-34,-38,0)
-	sunlight.light_color=Color("fff1dc") if index==0 else Color("a8c4df")
-	sunlight.light_energy=.75 if index==0 else .24
+	sunlight.light_color=Color("fff1dc") if index==0 else Color("cfdae3")
+	sunlight.light_energy=.75 if index==0 else .53
 	sunlight.shadow_opacity=.55 if index==0 else .42
 	sunlight.shadow_enabled=index==0
 	world.get_node("BoardKey").visible=index==1
-	world.get_node("PieceFill").light_energy=.32 if index==0 else .48
+	world.get_node("PieceFill").light_energy=.32 if index==0 else .23
 	var sky_material=scene_environment.sky.sky_material as ProceduralSkyMaterial
 	sky_material.sky_top_color=Color("63798c") if index==0 else Color("162937")
 	sky_material.sky_horizon_color=Color("d5c5aa") if index==0 else Color("596c75")
