@@ -78,6 +78,8 @@ var markers: Array = []
 var selected := -1
 var busy := false
 var cinematic := true
+var capture_shot_active:=false
+var obscuring_pieces:Array[Node3D]=[]
 var flipped := false
 var ended := false
 var animation_serial := 0
@@ -729,10 +731,11 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 	var record=game.play(a,b,promotion)
 	if record.is_empty(): return
 	busy=true; selected=-1; animation_serial+=1; var serial=animation_serial
-	skip_button.visible=cinematic
 	last_move=record; _clear_markers()
 	var capture=record.captured!=""; var mate=record.result=="checkmate"
 	var capture_cinematic=cinematic and capture and not is_instance_valid(training)
+	capture_shot_active=capture_cinematic
+	skip_button.visible=capture
 	var name: String=NAMES[str(record.piece).to_lower()]
 	var text=Rules.square_name(a)+"–"+Rules.square_name(b)
 	if record.get("castle",false): text="O-O" if b>a else "O-O-O"
@@ -752,7 +755,6 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 	var direction=destination-attacker.position; direction.y=0
 	var victim: Node3D=pieces.get(record.get("capture_square",b)) if capture else null
 	if capture:
-		skip_button.visible=true
 		var archer=str(record.piece).to_lower()=="q"
 		var mounted=str(record.piece).to_lower() in ["n","b"]
 		var reach=1.12 if str(record.piece).to_lower()=="p" else (1.0 if str(record.piece).to_lower()=="r" else (.82 if str(record.piece).to_lower()=="k" else .90))
@@ -763,7 +765,14 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 			var last_leg=Vector3(0,0,signf(direction.z)) if absf(direction.x)>absf(direction.z) else Vector3(signf(direction.x),0,0)
 			staging=destination-last_leg*.65
 			attacker.set_meta("knight_board_target",destination)
-		var strike_staging=staging
+		# An en passant defender stands beside the landing square.
+		if record.get("capture_square",b)!=b:
+			var approach=(victim.position-attacker.position).normalized()
+			staging=victim.position-approach*reach
+			direction=approach
+		var ranged_closeup=archer and attacker.position.distance_to(victim.position)>2.5
+		var reaction_shot:Dictionary={}
+		var contact_shot:Dictionary={}
 		active_tween=_presentation_tween().set_parallel(true)
 		if not archer: _travel(active_tween,attacker,staging,_travel_time(attacker,staging,.50))
 		else:
@@ -772,18 +781,29 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 		var defender_heading=staging-victim.position
 		var defender_yaw=victim.rotation.y+wrapf(atan2(defender_heading.x,defender_heading.z)-victim.rotation.y,-PI,PI)
 		active_tween.tween_property(victim,"rotation:y",defender_yaw,.40).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		var focus=(destination+staging)*.5+Vector3(0,.95,0)
-		var distance=maxf(1.0,staging.distance_to(destination)/2.0) if archer else 1.0
-		var profile=Vector3(-direction.z,0,direction.x).normalized()
-		var close=focus+(profile*4.5+Vector3(0,2.2,0)-direction.normalized()*.5)*distance
-		if str(record.piece).to_lower()=="b":
-			focus=(destination+strike_staging)*.5+Vector3(0,.95,0)
-			close=MountedMotion.encounter_camera(focus,destination-strike_staging)
 		if capture_cinematic:
-			var shot=CaptureCamera.shot(camera,strike_staging,destination,str(record.piece).to_lower(),str(record.captured).to_lower(),viewport.size)
-			active_tween.tween_method(_camera_blend.bind(camera.position,shot.position,camera.quaternion,shot.quaternion),0.0,1.0,.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			var victim_role=str(record.captured).to_lower()
+			var role=str(record.piece).to_lower()
+			var shot=CaptureCamera.shot(camera,staging,victim.position,role,victim_role,viewport.size)
+			if ranged_closeup:
+				var full_shot=shot
+				shot=CaptureCamera.portrait(full_shot,attacker.position,role,camera,viewport.size)
+				reaction_shot=CaptureCamera.portrait(full_shot,victim.position,victim_role,camera,viewport.size)
+			else:
+				contact_shot=shot.duplicate()
+				# Bring faces and weapons forward after the approach. Leave room for the elephant toss.
+				var fraction=.88 if role=="r" else .75
+				contact_shot.position=shot.focus+(shot.position-shot.focus)*fraction
+			_clear_capture_sightline(shot,attacker,victim)
+			active_tween.tween_method(_camera_blend.bind(camera.position,shot.position,camera.quaternion,shot.quaternion),0.0,1.0,.52).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		await active_tween.finished
 		if serial!=animation_serial: return
+		if not contact_shot.is_empty():
+			_clear_capture_sightline(contact_shot,attacker,victim)
+			active_tween=_presentation_tween()
+			active_tween.tween_method(_camera_blend.bind(camera.position,contact_shot.position,camera.quaternion,contact_shot.quaternion),0.0,1.0,.20).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			await active_tween.finished
+			if serial!=animation_serial:return
 		if str(record.piece).to_lower()=="r" and stone_roles.has("haathi"):
 			attacker.rotation.y=atan2(direction.x,direction.z)
 			await _haathi_capture(attacker,victim,serial)
@@ -813,6 +833,9 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 			var release=_bow_release_point(attacker)
 			_held_arrow(attacker,false)
 			sound.play("bow")
+			if not reaction_shot.is_empty():
+				_clear_capture_sightline(reaction_shot,attacker,victim)
+				_camera_blend(1.0,camera.position,reaction_shot.position,camera.quaternion,reaction_shot.quaternion)
 			await _arrow(release,_capture_target(victim))
 			if serial!=animation_serial: return
 			_impact(_capture_target(victim),false)
@@ -826,7 +849,11 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 			if serial!=animation_serial: return
 		if is_instance_valid(victim): victim.visible=false
 		if archer:attacker.set_meta("post_shot_advance",true)
-		active_tween=_presentation_tween(); _travel(active_tween,attacker,destination,_travel_time(attacker,destination,.4))
+		active_tween=_presentation_tween().set_parallel(true)
+		_travel(active_tween,attacker,destination,_travel_time(attacker,destination,.4))
+		if capture_cinematic:
+			_restore_capture_sightline()
+			active_tween.tween_method(_camera_blend.bind(camera.position,board_camera,camera.quaternion,_look_quat(board_camera,board_look)),0.0,1.0,.57).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		await active_tween.finished
 		if serial!=animation_serial: return
 	else:
@@ -857,11 +884,6 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 		active_tween=_presentation_tween();active_tween.tween_interval(.65)
 		await active_tween.finished
 		if serial!=animation_serial:return
-	if capture_cinematic:
-		active_tween=_presentation_tween()
-		active_tween.tween_method(_camera_blend.bind(camera.position,board_camera,camera.quaternion,_look_quat(board_camera,board_look)),0.0,1.0,.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		await active_tween.finished
-		if serial!=animation_serial: return
 	await _turn_armies_to_kings(serial)
 	if serial!=animation_serial:return
 	_finish_move()
@@ -1039,7 +1061,29 @@ func _turn_armies_to_kings(serial:int)->void:
 		active_tween.tween_property(node,"rotation:y",node.rotation.y+wrapf(target-node.rotation.y,-PI,PI),.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await active_tween.finished
 
+func _restore_capture_sightline():
+	for piece in obscuring_pieces:
+		if is_instance_valid(piece):piece.show()
+	obscuring_pieces.clear()
+
+func _clear_capture_sightline(shot:Dictionary,attacker:Node3D,victim:Node3D):
+	_restore_capture_sightline()
+	var eye:Vector3=shot.position
+	for piece in pieces.values():
+		if piece==attacker or piece==victim or not piece.visible:continue
+		var center:Vector3=piece.position+Vector3.UP*.85
+		for subject in [attacker,victim]:
+			var aim:Vector3=subject.position+Vector3.UP*.85
+			var ray:=aim-eye
+			var fraction:float=(center-eye).dot(ray)/maxf(.001,ray.length_squared())
+			if fraction>0 and fraction<.96 and center.distance_to(eye+fraction*ray)<.74:
+				piece.hide()
+				obscuring_pieces.append(piece)
+				break
+
 func _finish_move() -> void:
+	capture_shot_active=false
+	_restore_capture_sightline()
 	facing_by_square.clear()
 	busy=false; skip_button.visible=false
 	if not is_instance_valid(training) or training.phase!="demo":

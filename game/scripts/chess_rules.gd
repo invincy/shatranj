@@ -108,7 +108,7 @@ func _add(out: Array, a: int, b: int, extra := {}) -> void:
 	var p: String = board[a]
 	if side(board[b]) == side(p) or str(board[b]).to_lower() == "k": return
 	var m := {"from":a, "to":b, "piece":p, "captured":board[b]}
-	m.merge(extra)
+	m.merge(extra,true)
 	if p.to_lower() == "p" and b/8 in [0,7]:
 		for promotion in ["q","r","b","n"]:
 			var v := m.duplicate(); v["promotion"] = promotion; out.append(v)
