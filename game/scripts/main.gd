@@ -614,6 +614,7 @@ func _piece(p: String, square: int) -> Node3D:
 		model.position=Vector3(-center.x*model.scale.x,.038+.0936,-center.z*model.scale.z)
 		var pedestal: Node3D=assets["court_base"].instantiate()
 		root.add_child(pedestal)
+		_light_court_meshes(pedestal)
 		pedestal.name="CourtPedestal"
 		pedestal.position.y=.038
 		var base_factor=1.24 if role=="haathi" else (1.10 if role in ["ghoda","oont"] else 1.0)

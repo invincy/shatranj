@@ -4,9 +4,9 @@ var skeleton:Skeleton3D
 func _ready():
  skeleton=preload("res://scripts/haathi_motion.gd").find_skeleton(get_parent())
  var shaft=MeshInstance3D.new();var cylinder=CylinderMesh.new()
- cylinder.top_radius=.007;cylinder.bottom_radius=.007;cylinder.height=.46;shaft.mesh=cylinder
+ cylinder.top_radius=.007;cylinder.bottom_radius=.007;cylinder.height=.46;shaft.mesh=cylinder;shaft.layers=3
  var wood=StandardMaterial3D.new();wood.albedo_color=Color("80613c");wood.roughness=.8;shaft.material_override=wood;add_child(shaft)
- var tip=MeshInstance3D.new();var cone=CylinderMesh.new();cone.top_radius=0;cone.bottom_radius=.025;cone.height=.07;tip.mesh=cone;tip.position.y=.265
+ var tip=MeshInstance3D.new();var cone=CylinderMesh.new();cone.top_radius=0;cone.bottom_radius=.025;cone.height=.07;tip.mesh=cone;tip.layers=3;tip.position.y=.265
  var metal=StandardMaterial3D.new();metal.albedo_color=Color("b7b4a8");metal.metallic=.5;tip.material_override=metal;add_child(tip)
  visible=false
 func _process(_delta):
