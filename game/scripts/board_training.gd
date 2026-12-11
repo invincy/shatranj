@@ -49,6 +49,8 @@ var pin_stage:=""
 var pin_tween:Tween
 var camera_tween:Tween
 var shot_active:=false
+var camera_stage:="board"
+var shot_history:Array[String]=[]
 func _ready():
  layer=13
  completed=app.academy.completed.duplicate()
@@ -138,7 +140,8 @@ func load_lesson(value:int):
  app.game=app.Rules.new(lesson.fen)
  if DEMO_DEFENDERS.has(index) and phase=="demo":app.game.board[DEMO_DEFENDERS[index]]="p"
  app.notation.clear();app.last_move={};app.facing_by_square={};app.selected=-1;app._clear_markers();app._sync_pieces();app._update_ui();app.ended=false
- app.board_look=Vector3(0,.65,0);app._set_view(0,62 if index==7 else 48,13.2)
+ app.board_look=Vector3(0,.1,0);app._set_view(0,88,13.2)
+ shot_history.clear()
  app._marker(lesson.from,app.GOLD,false)
  var display:String=lesson.title.split(" · ")[1]
  var role=["p","r","b","n","q","k","k","r","n","q"][index]
@@ -186,6 +189,8 @@ func move_finished():
  if phase=="demo":
   finish_demonstration(lesson_serial);return
  if app.game.history.is_empty():return
+ stop_camera();set_camera_stage("board")
+ app.camera.position=app.board_camera;app.camera.look_at(app.board_look)
  app.academy.finish(index)
  phase="complete";complete=true;selected=false;completed[index]=true;next_button.disabled=false;next_button.visible=true
  next_button.text="Finish ✓" if index==available.back() else "Next →"
@@ -214,44 +219,53 @@ func advance():
  if not complete:return
  if index==available.back():app._show_home()
  else:load_lesson(available[available.find(index)+1])
+func set_camera_stage(value:String):
+ camera_stage=value;shot_history.append(value)
 func demonstrate(serial:int):
+ shot_active=true
  if index==7:
-  demonstrate_pin(serial);return
- await get_tree().create_timer(maxf(.3,VisualCues.STARTS[index]-.8)).timeout
- if serial!=lesson_serial or phase!="demo":return
+  set_camera_stage("movement");demonstrate_pin(serial);return
  var lesson:Dictionary=Lessons.LESSONS[index]
  var start:Vector3=app._square_pos(lesson.from)
- var destination:Vector3=app._square_pos(DEMO_TARGETS[index])
- shot_active=true
- # Hold a three-quarter view that includes the route AND the defender.
- var middle=(start+destination)*.5+Vector3(0,.8,0)
- var distance=start.distance_to(destination)
- var direction=(destination-start).normalized()
- var profile=Vector3(-direction.z,0,direction.x)
- var offset=profile*(4.6+distance*.4)+direction*1.6+Vector3(0,3.4+distance*.32,0)
- if index==3 or index==8:offset=Vector3(1.5,7,6)
- await camera_shot(middle+offset,middle,.8)
+ var role:String=str(app.game.board[lesson.from]).to_lower()
+ var intro=preload("res://scripts/capture_camera.gd").shot(app.camera,start,start,role,role,app.viewport.size)
+ set_camera_stage("introduction")
+ await camera_shot(intro.position,intro.focus,.4)
  if serial!=lesson_serial or phase!="demo":return
- app.cinematic=true;motion_started=lesson_elapsed
+ await get_tree().create_timer(.6).timeout
+ if serial!=lesson_serial or phase!="demo":return
+ set_camera_stage("movement")
+ await camera_shot(app.board_camera,app.board_look,.5)
+ if serial!=lesson_serial or phase!="demo":return
+ # Keep the narrated movement/capture onsets from the existing recordings.
+ # Short introductions fit before them; no speed or audio edits are needed.
+ while narration_time()<maxf(1.8,VisualCues.STARTS[index]-.8):
+  await get_tree().process_frame
+  if serial!=lesson_serial or phase!="demo":return
+ set_camera_stage("travel");app.cinematic=true;motion_started=lesson_elapsed
  app._make_move(lesson.from,DEMO_TARGETS[index])
+func capture_shot(attacker:Node3D,victim:Node3D,record:Dictionary):
+ shot_active=true;set_camera_stage("capture")
+ var shot=preload("res://scripts/capture_camera.gd").shot(app.camera,attacker.position,victim.position,str(record.piece).to_lower(),str(record.captured).to_lower(),app.viewport.size)
+ await camera_shot(shot.position,shot.focus,.28)
 func stop_camera():
  if pin_tween and pin_tween.is_running():pin_tween.kill()
  pin_stage=""
- if camera_tween and camera_tween.is_running():camera_tween.kill()
- shot_active=false
+ if camera_tween and camera_tween.is_running():camera_tween.custom_step(1000.0)
+ shot_active=false;camera_stage="board"
 func camera_shot(position:Vector3,target:Vector3,duration:float):
  camera_tween=create_tween()
  camera_tween.tween_method(app._camera_blend.bind(app.camera.position,position,app.camera.quaternion,app._look_quat(position,target)),0.0,1.0,duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
  await camera_tween.finished
 func finish_demonstration(serial:int):
  motion_elapsed=lesson_elapsed-motion_started
- phase="demo_reset";pin_stage=""
+ phase="demo_reset";pin_stage="";set_camera_stage("return")
  # Let the capture/arrival read before returning to the full board.
  await get_tree().create_timer(.45).timeout
  if serial!=lesson_serial or phase!="demo_reset":return
- await camera_shot(app.board_camera,app.board_look,.8)
+ await camera_shot(app.board_camera,app.board_look,.5)
  if serial!=lesson_serial or phase!="demo_reset":return
- shot_active=false;app.cinematic=false
+ shot_active=false;app.cinematic=false;set_camera_stage("board")
  var lesson:Dictionary=Lessons.LESSONS[index]
  app.game=app.Rules.new(lesson.fen);app.notation.clear();app.last_move={};app.facing_by_square={};app.selected=-1;app._clear_markers();app._sync_pieces();app._update_ui();app.ended=false
  selected=false;phase="waiting_cue"
@@ -271,7 +285,7 @@ func _process(delta:float):
  if phase=="waiting_cue":
   var timeline=voice.player.get_playback_position() if voice.player.playing else lesson_elapsed
   if timeline>=PRACTICE_CUES[index]:
-   phase="practice"
+   phase="practice";shot_active=false;set_camera_stage("board")
    app._marker(Lessons.LESSONS[index].from,app.GOLD,false)
    feedback.text="Your turn — tap "+app.Rules.square_name(Lessons.LESSONS[index].from)+"\n"+Lessons.LESSONS[index].task
 
