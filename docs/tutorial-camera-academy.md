@@ -15,3 +15,9 @@ godot --headless --path game --script res://tests/test_camera_academy.gd -- --ca
 ```
 
 The new suite is included in the existing release workflow. A Web export and compressed, versioned package completed successfully. Physical Android playback and frame rate have not been measured. Headless shutdown retains the existing ObjectDB/resource cleanup warnings; behavior assertions pass.
+
+## Larger portrait models (12 December)
+
+Portraits now use 46% of the card width instead of 26%, with a taller transparent viewport. Model bounds place the silhouette above the card on portrait phones while feet stay above the controls; wide animals receive extra vertical space. Lighting was raised within the isolated portrait viewport (ambient, key, fill and rim) so the existing textures read clearly. Board lighting, materials, narration and the chess state are preserved.
+
+Rendered all six pieces at 414×896 and inspected the resulting images. The portrait regression covers 320×640, 390×844, 414×896 and 1280×800, full-width framing, head protrusion, instruction space, control clearance and match restoration. The release workflow runs this test alongside the existing 14 suites.

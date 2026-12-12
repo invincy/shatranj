@@ -119,10 +119,13 @@ func layout():
   var left:float=app.board_container.size.x+8
   app.mobile_layout.rect(panel,Vector2(left,66),Vector2(size.x-left-10,size.y-76))
  if portrait_view:
-  var portrait_width:float=clampf(panel.size.x*.26,78,118)
-  var portrait_height:float=portrait_width*1.8
+  var portrait_width:float=clampf(panel.size.x*.46,138,190)
+  var portrait_height:float=maxf(panel.size.y+110,portrait_width*2.2)
   portrait_space.custom_minimum_size.x=portrait_width-12
+  portrait_view.foot_anchor_y=panel.position.y+panel.size.y-60
+  portrait_view.head_ceiling=panel.position.y-40 if portrait else INF
   app.mobile_layout.rect(portrait_view,Vector2(panel.position.x+panel.size.x-portrait_width-4,panel.position.y+panel.size.y-60-portrait_height*.96),Vector2(portrait_width,portrait_height))
+  portrait_view.frame_model()
  if tutorial_badges:app.mobile_layout.rect(tutorial_badges,app.board_container.position,app.board_container.size)
  if continue_prompt:
   var width:float=minf(300,app.board_container.size.x-24)
