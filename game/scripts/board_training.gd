@@ -181,9 +181,9 @@ func load_lesson(value:int):
  play_narration()
  demonstrate(lesson_serial)
 func play_narration():
- if LessonVoice.muted or app.sound.muted:
-  voice.stop();voice_status.text="Voice muted";return
  var playing:bool=voice.play_lesson(index)
+ if LessonVoice.muted or app.sound.muted:
+  voice_status.text="Voice muted";return
  voice_status.visible=not playing
  voice_status.text="Hinglish narration" if playing else "Audio unavailable — follow the written lesson"
 func tap(square:int):
@@ -303,7 +303,7 @@ func finish_demonstration(serial:int):
  selected=false;phase="waiting_cue"
 
 func narration_time()->float:
- return voice.player.get_playback_position() if voice and voice.player.playing else lesson_elapsed
+ return voice.timeline_time(lesson_elapsed) if voice else lesson_elapsed
 func _process(delta:float):
  lesson_elapsed+=delta
  if progress_meter:
@@ -320,7 +320,7 @@ func _process(delta:float):
    visual_caption=caption;feedback.text="Watch\n"+caption
  # Narration is continuous. Visuals finish before the measured invitation cue.
  if phase=="waiting_cue":
-  var timeline=voice.player.get_playback_position() if voice.player.playing else lesson_elapsed
+  var timeline=narration_time()
   if timeline>=PRACTICE_CUES[index]:
    enter_practice(lesson_serial)
 
@@ -328,25 +328,25 @@ func demonstrate_pin(serial:int):
  # Keep all three pieces visible. Only the model moves in the hypothetical
  # sideways illustration: ChessRules and the practice position never change.
  pin_stage="shield"
- await get_tree().create_timer(8.0).timeout
+ await get_tree().create_timer(voice.wall_seconds(8.0)).timeout
  if serial!=lesson_serial or phase!="demo":return
  var rook:Node3D=app.pieces[12]
  var original:Vector3=rook.position
  feedback.text="What if it moved sideways?\nIllustration: e2 to d2 exposes your king. Illegal!"
  pin_stage="exposed"
  app._animate(rook,"walk",.7)
- pin_tween=create_tween();pin_tween.tween_property(rook,"position",app._square_pos(11),1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+ pin_tween=create_tween();pin_tween.tween_property(rook,"position",app._square_pos(11),voice.wall_seconds(1.2)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
  await pin_tween.finished
  if serial!=lesson_serial or phase!="demo":return
  app._animate(rook,"idle")
- await get_tree().create_timer(1.4).timeout
+ await get_tree().create_timer(voice.wall_seconds(1.4)).timeout
  if serial!=lesson_serial or phase!="demo":return
  feedback.text="Your king would be in check.\nKeep the rook on the e-file."
- pin_tween=create_tween();pin_tween.tween_property(rook,"position",original,1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+ pin_tween=create_tween();pin_tween.tween_property(rook,"position",original,voice.wall_seconds(1.2)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
  await pin_tween.finished
  if serial!=lesson_serial or phase!="demo":return
  pin_stage="shield"
- await get_tree().create_timer(1.8).timeout
+ await get_tree().create_timer(voice.wall_seconds(1.8)).timeout
  if serial!=lesson_serial or phase!="demo":return
  pin_stage="capture"
  feedback.text="A legal escape\nCapture e8 along the e-file. Your king stays safe."
