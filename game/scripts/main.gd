@@ -40,6 +40,15 @@ var scene_environment: Environment
 var piece_badges: Control
 var theme_index := 1
 var training
+var lesson_language:=""
+var language_path:="user://language.cfg"
+func save_language(value:String):
+	if value not in ["hi","gu"]:return
+	lesson_language=value
+	var config=ConfigFile.new()
+	config.set_value("game","language",value)
+	config.save(language_path)
+
 var academy=preload("res://scripts/academy_progress.gd").new()
 var mobile_layout
 var graphics_quality:=2
@@ -69,6 +78,8 @@ var markers: Array = []
 var selected := -1
 var busy := false
 var cinematic := true
+var capture_shot_active:=false
+var obscuring_pieces:Array[Node3D]=[]
 var flipped := false
 var ended := false
 var animation_serial := 0
@@ -111,8 +122,12 @@ func _ready() -> void:
 	if graphics_config.load("user://graphics.cfg")==OK:graphics_quality=clampi(int(graphics_config.get_value("graphics","quality",2)),0,2)
 	var cinema_config:=ConfigFile.new()
 	if cinema_config.load("user://cinematic.cfg")==OK:cinematic=bool(cinema_config.get_value("capture","enabled",true))
+	var language_config=ConfigFile.new()
+	if language_config.load(language_path)==OK:
+		var code=language_config.get_value("game","language","")
+		if code in ["hi","gu"]:lesson_language=code
 	academy.load_progress()
-	ThemeDB.get_default_theme().default_font.fallbacks=[preload("res://assets/fonts/NotoSansDevanagari.ttf")]
+	ThemeDB.get_default_theme().default_font.fallbacks=[preload("res://assets/fonts/NotoSansDevanagari.ttf"),preload("res://assets/fonts/NotoSansGujarati.ttf")]
 	_configure_display()
 	Engine.max_fps=30
 	qa=OS.get_cmdline_user_args().has("--qa")
@@ -361,7 +376,7 @@ func _build_world() -> void:
 	sun.directional_shadow_max_distance=32; world.add_child(sun)
 	# A soft fill reaches characters only, keeping the battlefield contrast intact.
 	var piece_fill=DirectionalLight3D.new();piece_fill.name="PieceFill";piece_fill.rotation_degrees=Vector3(-28,145,0);piece_fill.light_energy=.32;piece_fill.light_color=Color("dce8f1");piece_fill.light_cull_mask=2;piece_fill.shadow_enabled=false;world.add_child(piece_fill)
-	var board_key:=DirectionalLight3D.new();board_key.name="BoardKey";board_key.rotation_degrees=Vector3(-58,-28,0);board_key.light_color=Color("fff0d8");board_key.light_energy=1.0;board_key.light_cull_mask=6;board_key.shadow_enabled=true;board_key.shadow_opacity=.42;board_key.directional_shadow_max_distance=20;world.add_child(board_key)
+	var board_key:=DirectionalLight3D.new();board_key.name="BoardKey";board_key.rotation_degrees=Vector3(-58,-28,0);board_key.light_color=Color("fff0d8");board_key.light_energy=.34;board_key.light_cull_mask=4;board_key.shadow_enabled=true;board_key.shadow_opacity=.42;board_key.directional_shadow_max_distance=20;world.add_child(board_key)
 	_box(world,Vector3(200,.10,200),Vector3(0,-.86,0),_mat(Color("101116")))
 	court=COURT.build(world)
 	battlefield=preload("res://scripts/battlefield.gd").build(world); battlefield.visible=false
@@ -599,6 +614,7 @@ func _piece(p: String, square: int) -> Node3D:
 		model.position=Vector3(-center.x*model.scale.x,.038+.0936,-center.z*model.scale.z)
 		var pedestal: Node3D=assets["court_base"].instantiate()
 		root.add_child(pedestal)
+		_light_court_meshes(pedestal)
 		pedestal.name="CourtPedestal"
 		pedestal.position.y=.038
 		var base_factor=1.24 if role=="haathi" else (1.10 if role in ["ghoda","oont"] else 1.0)
@@ -716,10 +732,11 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 	var record=game.play(a,b,promotion)
 	if record.is_empty(): return
 	busy=true; selected=-1; animation_serial+=1; var serial=animation_serial
-	skip_button.visible=cinematic
 	last_move=record; _clear_markers()
 	var capture=record.captured!=""; var mate=record.result=="checkmate"
 	var capture_cinematic=cinematic and capture and not is_instance_valid(training)
+	capture_shot_active=capture_cinematic
+	skip_button.visible=capture
 	var name: String=NAMES[str(record.piece).to_lower()]
 	var text=Rules.square_name(a)+"–"+Rules.square_name(b)
 	if record.get("castle",false): text="O-O" if b>a else "O-O-O"
@@ -739,7 +756,6 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 	var direction=destination-attacker.position; direction.y=0
 	var victim: Node3D=pieces.get(record.get("capture_square",b)) if capture else null
 	if capture:
-		skip_button.visible=true
 		var archer=str(record.piece).to_lower()=="q"
 		var mounted=str(record.piece).to_lower() in ["n","b"]
 		var reach=1.12 if str(record.piece).to_lower()=="p" else (1.0 if str(record.piece).to_lower()=="r" else (.82 if str(record.piece).to_lower()=="k" else .90))
@@ -750,7 +766,14 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 			var last_leg=Vector3(0,0,signf(direction.z)) if absf(direction.x)>absf(direction.z) else Vector3(signf(direction.x),0,0)
 			staging=destination-last_leg*.65
 			attacker.set_meta("knight_board_target",destination)
-		var strike_staging=staging
+		# An en passant defender stands beside the landing square.
+		if record.get("capture_square",b)!=b:
+			var approach=(victim.position-attacker.position).normalized()
+			staging=victim.position-approach*reach
+			direction=approach
+		var ranged_closeup=archer and attacker.position.distance_to(victim.position)>2.5
+		var reaction_shot:Dictionary={}
+		var contact_shot:Dictionary={}
 		active_tween=_presentation_tween().set_parallel(true)
 		if not archer: _travel(active_tween,attacker,staging,_travel_time(attacker,staging,.50))
 		else:
@@ -759,18 +782,29 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 		var defender_heading=staging-victim.position
 		var defender_yaw=victim.rotation.y+wrapf(atan2(defender_heading.x,defender_heading.z)-victim.rotation.y,-PI,PI)
 		active_tween.tween_property(victim,"rotation:y",defender_yaw,.40).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		var focus=(destination+staging)*.5+Vector3(0,.95,0)
-		var distance=maxf(1.0,staging.distance_to(destination)/2.0) if archer else 1.0
-		var profile=Vector3(-direction.z,0,direction.x).normalized()
-		var close=focus+(profile*4.5+Vector3(0,2.2,0)-direction.normalized()*.5)*distance
-		if str(record.piece).to_lower()=="b":
-			focus=(destination+strike_staging)*.5+Vector3(0,.95,0)
-			close=MountedMotion.encounter_camera(focus,destination-strike_staging)
 		if capture_cinematic:
-			var shot=CaptureCamera.shot(camera,strike_staging,destination,str(record.piece).to_lower(),str(record.captured).to_lower(),viewport.size)
-			active_tween.tween_method(_camera_blend.bind(camera.position,shot.position,camera.quaternion,shot.quaternion),0.0,1.0,.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			var victim_role=str(record.captured).to_lower()
+			var role=str(record.piece).to_lower()
+			var shot=CaptureCamera.shot(camera,staging,victim.position,role,victim_role,viewport.size)
+			if ranged_closeup:
+				var full_shot=shot
+				shot=CaptureCamera.portrait(full_shot,attacker.position,role,camera,viewport.size)
+				reaction_shot=CaptureCamera.portrait(full_shot,victim.position,victim_role,camera,viewport.size)
+			else:
+				contact_shot=shot.duplicate()
+				# Bring faces and weapons forward after the approach. Leave room for the elephant toss.
+				var fraction=.88 if role=="r" else .75
+				contact_shot.position=shot.focus+(shot.position-shot.focus)*fraction
+			_clear_capture_sightline(shot,attacker,victim)
+			active_tween.tween_method(_camera_blend.bind(camera.position,shot.position,camera.quaternion,shot.quaternion),0.0,1.0,.52).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		await active_tween.finished
 		if serial!=animation_serial: return
+		if not contact_shot.is_empty():
+			_clear_capture_sightline(contact_shot,attacker,victim)
+			active_tween=_presentation_tween()
+			active_tween.tween_method(_camera_blend.bind(camera.position,contact_shot.position,camera.quaternion,contact_shot.quaternion),0.0,1.0,.20).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			await active_tween.finished
+			if serial!=animation_serial:return
 		if str(record.piece).to_lower()=="r" and stone_roles.has("haathi"):
 			attacker.rotation.y=atan2(direction.x,direction.z)
 			await _haathi_capture(attacker,victim,serial)
@@ -800,6 +834,9 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 			var release=_bow_release_point(attacker)
 			_held_arrow(attacker,false)
 			sound.play("bow")
+			if not reaction_shot.is_empty():
+				_clear_capture_sightline(reaction_shot,attacker,victim)
+				_camera_blend(1.0,camera.position,reaction_shot.position,camera.quaternion,reaction_shot.quaternion)
 			await _arrow(release,_capture_target(victim))
 			if serial!=animation_serial: return
 			_impact(_capture_target(victim),false)
@@ -813,7 +850,11 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 			if serial!=animation_serial: return
 		if is_instance_valid(victim): victim.visible=false
 		if archer:attacker.set_meta("post_shot_advance",true)
-		active_tween=_presentation_tween(); _travel(active_tween,attacker,destination,_travel_time(attacker,destination,.4))
+		active_tween=_presentation_tween().set_parallel(true)
+		_travel(active_tween,attacker,destination,_travel_time(attacker,destination,.4))
+		if capture_cinematic:
+			_restore_capture_sightline()
+			active_tween.tween_method(_camera_blend.bind(camera.position,board_camera,camera.quaternion,_look_quat(board_camera,board_look)),0.0,1.0,.57).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		await active_tween.finished
 		if serial!=animation_serial: return
 	else:
@@ -844,11 +885,6 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 		active_tween=_presentation_tween();active_tween.tween_interval(.65)
 		await active_tween.finished
 		if serial!=animation_serial:return
-	if capture_cinematic:
-		active_tween=_presentation_tween()
-		active_tween.tween_method(_camera_blend.bind(camera.position,board_camera,camera.quaternion,_look_quat(board_camera,board_look)),0.0,1.0,.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		await active_tween.finished
-		if serial!=animation_serial: return
 	await _turn_armies_to_kings(serial)
 	if serial!=animation_serial:return
 	_finish_move()
@@ -1026,7 +1062,29 @@ func _turn_armies_to_kings(serial:int)->void:
 		active_tween.tween_property(node,"rotation:y",node.rotation.y+wrapf(target-node.rotation.y,-PI,PI),.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await active_tween.finished
 
+func _restore_capture_sightline():
+	for piece in obscuring_pieces:
+		if is_instance_valid(piece):piece.show()
+	obscuring_pieces.clear()
+
+func _clear_capture_sightline(shot:Dictionary,attacker:Node3D,victim:Node3D):
+	_restore_capture_sightline()
+	var eye:Vector3=shot.position
+	for piece in pieces.values():
+		if piece==attacker or piece==victim or not piece.visible:continue
+		var center:Vector3=piece.position+Vector3.UP*.85
+		for subject in [attacker,victim]:
+			var aim:Vector3=subject.position+Vector3.UP*.85
+			var ray:=aim-eye
+			var fraction:float=(center-eye).dot(ray)/maxf(.001,ray.length_squared())
+			if fraction>0 and fraction<.96 and center.distance_to(eye+fraction*ray)<.74:
+				piece.hide()
+				obscuring_pieces.append(piece)
+				break
+
 func _finish_move() -> void:
+	capture_shot_active=false
+	_restore_capture_sightline()
 	facing_by_square.clear()
 	busy=false; skip_button.visible=false
 	if not is_instance_valid(training) or training.phase!="demo":
@@ -1259,19 +1317,19 @@ func _change_theme(index: int) -> void:
 	for frame in board_frame:frame.layers=5
 	for i in range(board_frame.size()): board_frame[i].material_override=_mat(Color(frame_colors[i]),.15) if index==0 else _stone(Color(frame_colors[i]))
 	scene_environment.background_mode=Environment.BG_COLOR
-	scene_environment.background_color=Color("080d17") if index==0 else Color("0c1720")
+	scene_environment.background_color=Color("080d17") if index==0 else Color("23303a")
 	scene_environment.fog_density=.009 if index==0 else .006
-	scene_environment.fog_light_color=Color("29252a") if index==0 else Color("172a31")
-	scene_environment.ambient_light_energy=.46 if index==0 else .22
-	scene_environment.ambient_light_color=Color("b9c5d1") if index==0 else Color("829daf")
+	scene_environment.fog_light_color=Color("29252a") if index==0 else Color("314249")
+	scene_environment.ambient_light_energy=.46 if index==0 else .52
+	scene_environment.ambient_light_color=Color("b9c5d1") if index==0 else Color("a4b3bd")
 	var sunlight:=world.get_node("BattleSun") as DirectionalLight3D
 	sunlight.rotation_degrees=Vector3(-52,-28,0) if index==0 else Vector3(-34,-38,0)
-	sunlight.light_color=Color("fff1dc") if index==0 else Color("a8c4df")
-	sunlight.light_energy=.75 if index==0 else .24
+	sunlight.light_color=Color("fff1dc") if index==0 else Color("cfdae3")
+	sunlight.light_energy=.75 if index==0 else .53
 	sunlight.shadow_opacity=.55 if index==0 else .42
 	sunlight.shadow_enabled=index==0
 	world.get_node("BoardKey").visible=index==1
-	world.get_node("PieceFill").light_energy=.32 if index==0 else .48
+	world.get_node("PieceFill").light_energy=.32 if index==0 else .23
 	var sky_material=scene_environment.sky.sky_material as ProceduralSkyMaterial
 	sky_material.sky_top_color=Color("63798c") if index==0 else Color("162937")
 	sky_material.sky_horizon_color=Color("d5c5aa") if index==0 else Color("596c75")
@@ -1484,6 +1542,7 @@ func _build_ui() -> void:
 	study_box.add_child(_button("Oont encounter",_encounter_study.bind("b")))
 	study_box.add_child(_button("Armour colours",_armour_study))
 	box.add_child(_button("Claim draw",_claim_draw))
+	view_box.add_child(_button("Language · हिन्दी / ગુજરાતી",func():_show_home();home_menu.show_language()))
 	view_box.add_child(_label("Graphics quality",16,LIGHT))
 	var quality:=OptionButton.new()
 	for quality_title in ["Battery Saver","Balanced","Sharp"]:quality.add_item(quality_title)

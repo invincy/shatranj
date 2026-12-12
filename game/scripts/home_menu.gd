@@ -56,7 +56,26 @@ func button(label:String,callback:Callable,icon_name:String=""):
  var b=app._button(label,callback);b.alignment=HORIZONTAL_ALIGNMENT_LEFT;b.custom_minimum_size.y=54;b.add_theme_font_size_override("font_size",17)
  b.icon=load("res://assets/ui/"+icon_name+".svg");b.add_theme_constant_override("h_separation",20);b.add_theme_constant_override("icon_max_width",30)
  b.add_theme_stylebox_override("normal",StyleBoxEmpty.new());b.add_theme_color_override("font_color",app.LIGHT);b.add_theme_color_override("font_hover_color",app.GOLD);content.add_child(b)
+func show_language():
+ screen="language"
+ clear()
+ settings.hide()
+ text("Shatranj",38)
+ text("भाषा चुनें · ભાષા પસંદ કરો",20)
+ for code in ["hi","gu"]:
+  var b=app._button("हिन्दी" if code=="hi" else "ગુજરાતી",select_language.bind(code))
+  b.add_theme_font_override("font",preload("res://assets/fonts/NotoSansDevanagari.ttf") if code=="hi" else preload("res://assets/fonts/NotoSansGujarati.ttf"))
+  content.add_child(b)
+
+func select_language(code:String):
+ app.save_language(code)
+ show_home()
+
 func show_home():
+ if app.lesson_language.is_empty():
+  show_language()
+  return
+ settings.show()
  screen="home";clear();scroll.hide();veil.hide()
  if is_instance_valid(hero):hero.queue_free()
  hero=Control.new();hero.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);get_child(0).add_child(hero);hero.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -122,16 +141,19 @@ func show_learn():
  if app.academy.completed.size()<lessons.size():
   action("Continue Learning" if not app.academy.completed.is_empty() else "Start Learning",lessons[next].title.split(" · ")[1],continue_learning,"learn",true)
  text("Your lessons · "+str(app.academy.completed.size())+"/"+str(lessons.size())+" completed",20)
- var subtitles=["Forward moves and diagonal captures","Straight lines and captures","Diagonals and captures","L-shaped jumps","Straight and diagonal moves","Safe squares and check","Move king and rook together","Why a pinned piece cannot move aside","Attack two targets at once","From check to your first checkmate"]
- for index in range(lessons.size()):
-  if index==0:text("Pieces and movement",18)
+ var subtitles=["Forward moves and diagonal captures","Straight lines and captures","Diagonals and captures","L-shaped jumps","Straight and diagonal moves","Safe squares and check","Move king and rook together","Why a pinned piece cannot move aside","Attack two targets at once","From check to your first checkmate","Count your pieces and compare their values","Opening, middlegame and endgame","Meet both armies and discover how to win"]
+ for index in preload("res://scripts/chess_lessons.gd").ORDER:
+  if index==12:text("Welcome to chess",18)
+  elif index==0:text("Pieces and movement",18)
+  elif index==10:text("Your starting army",18)
+  elif index==11:text("Playing a match",18)
   elif index==6:text("Special moves",18)
   elif index==7:text("Tactics",18)
   elif index==9:text("Winning the game",18)
-  var role=["p","r","b","n","q","k","k","r","n","q"][index]
+  var role=preload("res://scripts/chess_lessons.gd").ROLES[index]
   var lesson_button=action(lessons[index].title.split(" · ")[1],("Completed · " if app.academy.completed.has(index) else "Learn · ")+subtitles[index],open_lesson.bind(index),"piece:"+role)
   lesson_button.set_meta("lesson_index",index)
- text("Openings, strategy and endgames — coming later",15)
+ text("More opening and endgame practice coming later",15)
  button("Back",show_home)
 func open_lesson(index:int):
  app._begin_training("basics" if index<7 else "tactics",index)
@@ -150,7 +172,7 @@ func show_progress():
  screen="progress";clear();text("Your academy record",38)
  text(str(app.academy.xp())+" XP · "+str(app.academy.completed.size())+" of "+str(app.academy.lesson_count())+" exercises",22)
  var meter=ProgressBar.new();meter.max_value=app.academy.lesson_count();meter.value=app.academy.completed.size();meter.show_percentage=false;meter.custom_minimum_size.y=8;content.add_child(meter)
- for row in [["Recruit (पदाति) · movement",[0,1,2,3,4,5]],["Cavalry (अश्वारोही) · castling",[6]],["Warrior (योद्धा) · tactics",[7,8]],["Winning the game",[9]]]:
+ for row in [["Recruit (पदाति) · movement",[0,1,2,3,4,5]],["Cavalry (अश्वारोही) · castling",[6]],["Warrior (योद्धा) · tactics",[7,8]],["Your army and the game",[12,10,9,11]]]:
   var count:int=app.academy.count(row[1]);text(row[0]+"  "+str(count)+"/"+str(row[1].size()),18)
  text("Achievements",22)
  for item in [["First command",app.academy.completed.size()>0],["Know your army",app.academy.count([0,1,2,3,4,5])==6],["Tactical eye",app.academy.count([7,8])==2]]:

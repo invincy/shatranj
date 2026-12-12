@@ -10,7 +10,7 @@ func run():
  app.game.play(12,28);app._sync_pieces();app.notation.append("Pyada e2-e4")
  var original=app.game;var fen:String=original.fen();var history=original.history.duplicate(true)
  app._show_home();check(app.board_container.anchor_right==1.0,"menu uses full-screen battlefield")
- app._begin_training("basics");var t=app.training
+ app._begin_training("basics",0);var t=app.training
  check(app.game!=original and app.pieces.has(12),"tutorial uses real 3D pawn and separate match state")
  check(t.phase=="demo" and not t.next_button.visible,"lesson starts with demonstration and hides Next")
  t.tap(12);check(not t.selected,"practice input is blocked during demonstration")
@@ -38,7 +38,7 @@ func run():
  t.load_lesson(8);await practice(t);t.tap(18);t.tap(35)
  while app.busy:await process_frame
  check(t.complete and app.game.in_check("b") and app.game._attacks_from(35,45),"knight jump produces real fork")
- app._show_home();app._begin_training("basics");await practice(app.training);app.training.tap(12);app.training.tap(28);app._show_home()
+ app._show_home();app._begin_training("basics",0);await practice(app.training);app.training.tap(12);app.training.tap(28);app._show_home()
  check(app.game==original and app.game.fen()==fen and not app.busy,"exit during animation safely restores match")
  app._home_play();check(app.game_ui.visible and not app.home_active,"resume returns to play")
  app.queue_free();await create_timer(.5).timeout

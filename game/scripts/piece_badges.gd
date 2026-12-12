@@ -13,7 +13,7 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	if not enabled or not is_instance_valid(game_view) or game_view.intro_active or (game_view.busy and not tutorial): return
+	if not enabled or not is_instance_valid(game_view) or game_view.intro_active or (game_view.capture_shot_active and not tutorial): return
 	var cam: Camera3D=game_view.camera
 	
 	for node in game_view.pieces.values():

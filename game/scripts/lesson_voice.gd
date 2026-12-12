@@ -13,11 +13,11 @@ func _ready() -> void:
  add_child(player)
  player.finished.connect(_restore_music)
 
-func play_lesson(index: int) -> bool:
+func play_lesson(index: int,language:String="hi") -> bool:
  stop()
  if muted or (is_instance_valid(sound) and sound.muted): return false
  if index < 0 or index >= FILES.size(): return false
- return play_file("res://assets/audio/hindi/" + FILES[index] + ".mp3")
+ return play_file("res://assets/audio/"+("gujarati" if language=="gu" else "hindi")+"/" + FILES[index] + ".mp3")
 
 func play_file(path:String)->bool:
  stop()

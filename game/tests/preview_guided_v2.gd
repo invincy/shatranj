@@ -8,7 +8,7 @@ func run():
  app._home_settings();assert(not app.intro_active)
  app._show_home();app._home_play();assert(app.intro_active)
  app._end_intro();assert(not app.home_active and not app.intro_active)
- app._show_home();app._begin_training("basics");assert(not app.intro_active)
+ app._show_home();app._begin_training("basics",0);assert(not app.intro_active)
  while app.training.phase!="waiting_cue":await process_frame
  assert(not app.training.selected)
  app.training.tap(12);assert(not app.training.selected)

@@ -12,7 +12,7 @@ func run():
  app.sound.muted = false
  app.sound.music_enabled = true
  app.sound._update_music()
- app._begin_training("basics")
+ app._begin_training("basics",0)
  var training = app.training
  check(training.voice.player.playing, "entering training starts pawn narration")
  check(app.sound.music_voice.stream_paused, "background music pauses during narration")

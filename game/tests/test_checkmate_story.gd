@@ -15,7 +15,7 @@ func run():
  var t=app.training
  t.set_process(false)
  for language in ["hi","gu"]:
-  if language=="gu":t.language_button.pressed.emit()
+  app.lesson_language=language;t.load_lesson(9)
   check(t.story.language==language and t.voice.player.playing,"recording starts: "+language)
   t.voice.stop()
   for i in range(9):
