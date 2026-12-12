@@ -984,6 +984,18 @@ func _update_court_visibility() -> void:
 			var origin: Vector3=boundary.get_meta("boundary_origin")
 			boundary.visible=origin.normalized().dot(direction)<=.12
 
+	# Close encounter cameras can enter a foreground pavilion. Cut away only
+	# tents intersecting the camera-to-board sightline, and restore on overview.
+	if battlefield:
+		var forward=-camera.global_basis.z
+		var length_to_board=(.9-camera.global_position.y)/forward.y if forward.y<-.001 else 12.0
+		var focus=camera.global_position+forward*maxf(.1,length_to_board)
+		for tent in battlefield.get_children():
+			if not tent.has_meta("camera_bounds"):continue
+			var bounds:AABB=tent.get_meta("camera_bounds")
+			var start=tent.to_local(camera.global_position);var end=tent.to_local(focus)
+			tent.visible=not bounds.has_point(start) and bounds.intersects_segment(start,end)==null
+
 func _arrow(a: Vector3,b: Vector3) -> void:
 	var arrow:=Node3D.new(); world.add_child(arrow)
 	arrow.name="RoyalProjectile"

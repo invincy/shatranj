@@ -94,5 +94,14 @@ func run():
    await process_frame
   check(observed and not app.busy,case[3]+" actual contact completes")
   check(app.game.board[case[2]]==case[3],case[3]+" capture preserves the legal chess result")
+ # A portrait capture camera must not sit inside the foreground royal tent.
+ var tent:Node3D
+ for candidate in app.battlefield.get_children():
+  if candidate.has_meta("camera_bounds") and candidate.position.distance_to(Vector3(0,-.44,11))<.1:tent=candidate
+ check(is_instance_valid(tent),"foreground royal pavilion exists")
+ app.camera.position=Vector3(0,2,11);app.camera.look_at(Vector3(1,.9,2.5));app._update_court_visibility()
+ check(not tent.visible,"foreground tent is cut away when it blocks the capture camera")
+ app.camera.position=app.board_camera;app.camera.look_at(app.board_look);app._update_court_visibility()
+ check(tent.visible,"overview restores the camp pavilion")
  app.queue_free();await process_frame
  print("GRIP_CONSTRAINTS failures=",failures);quit(failures)
