@@ -30,6 +30,7 @@ static func rod(parent: Node3D,a: Vector3,b: Vector3,r: float,mat: Material) -> 
 
 static func pavilion(parent: Node3D,pos: Vector3,r: float,height: float,royal: bool,green := false,facing := 0.0) -> void:
  var tent=Node3D.new(); tent.position=pos; tent.rotation.y=facing; tent.name="GreenPavilion" if green else "RedPavilion"; parent.add_child(tent)
+ tent.set_meta("camera_bounds",AABB(Vector3(-r-.7,0,-r-.7),Vector3(2*r+1.4,height+.6,2*r+1.4)))
  var red=cloth("24533e" if green else "641f24"); var cream=cloth("8d7a5f"); var gold=C.material(Color("a87d37"),.45); var timber=C.material(Color("392c20")); var rope=C.material(Color("77664a"))
  var n=96; var roof=height*.68
  # Curved roof gores: supported seams and sagging fabric between poles.
