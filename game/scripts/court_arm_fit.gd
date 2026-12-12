@@ -1,6 +1,7 @@
 extends RefCounted
 ## Fit weapon and trunk pivots to the court sculpts, preserving rest geometry.
 const Rig=preload("res://scripts/haathi_motion.gd")
+const Grip=preload("res://scripts/grip_pose.gd")
 const Repair=preload("res://scripts/court_rig_repair.gd")
 static var cache:Dictionary={}
 static func apply(root:Node3D,role:String)->void:
@@ -25,8 +26,7 @@ static func apply(root:Node3D,role:String)->void:
  if role=="pyada":
   var spear:Dictionary=mesh.get_meta("court_repair_report",{})
   var tip:Vector3=spear.get("spear_tip",Vector3(-.40,1.76,.10))
-  var wrist=Vector3(tip.x+.045,1.16,tip.z-.13)
-  joints={"weapon":Vector3(-.25,1.28,-.07),"forearm_r":Vector3(-.31,1.10,-.06),"hand_r":wrist}
+  joints=pawn_joints(tip)
  elif role=="raja":
   joints={"weapon":Vector3(-.15,.85,-.11),"forearm_r":Vector3(-.225,.73,-.04),"hand_r":Vector3(-.245,.60,.030)}
  elif role=="oont":
@@ -40,6 +40,9 @@ static func apply(root:Node3D,role:String)->void:
  else:fitted["weapon"]=_frame(joints.weapon,joints.forearm_r)
  if role in ["pyada","raja"]:
   fitted["forearm_r"]=_frame(joints.forearm_r,joints.hand_r);fitted["hand_r"]=Transform3D(Basis.IDENTITY,joints.hand_r)
+ if role=="pyada":
+  var chain=Grip.rest(joints.weapon,joints.forearm_r,joints.hand_r)
+  fitted={"weapon":chain.upper,"forearm_r":chain.lower,"hand_r":chain.hand}
  for i in sk.get_bone_count():
   var name=sk.get_bone_name(i)
   if fitted.has(name):sk.set_bone_rest(i,sk.get_bone_global_rest(sk.get_bone_parent(i)).affine_inverse()*conversion*fitted[name])
@@ -77,7 +80,7 @@ static func apply(root:Node3D,role:String)->void:
      player.play(clip,0);player.pause();player.seek(time,true)
      local=sk.get_bone_rest(bone)*baseline[bone].affine_inverse()*sk.get_bone_pose(bone)
     else:
-     var posed=_pose(joints,role,time,clip)
+     var posed=_pose(joints,role,time/anim.length,clip)
      var global:Transform3D=conversion*posed[name];var parent=sk.get_bone_parent(bone);var parent_name=sk.get_bone_name(parent)
      var pg:Transform3D=conversion*posed[parent_name] if posed.has(parent_name) else sk.get_bone_global_rest(parent)
      local=pg.affine_inverse()*global
@@ -86,20 +89,29 @@ static func apply(root:Node3D,role:String)->void:
  var rests=[]
  for i in sk.get_bone_count():rests.append(sk.get_bone_rest(i))
  cache[key]={"skin":repaired,"library":library,"rest":rests};root.set_meta("court_arm_fit",role)
+static func pawn_joints(tip:Vector3)->Dictionary:
+ # The two pawns are distinct sculpts: the blue fist is lower and farther back.
+ if tip.x<-.42:
+  return {"weapon":Vector3(-.26,1.26,-.11),"forearm_r":Vector3(-.36,1.02,-.15),"hand_r":Vector3(-.425,1.135,.02)}
+ return {"weapon":Vector3(-.25,1.28,-.07),"forearm_r":Vector3(-.31,1.10,-.06),"hand_r":Vector3(-.39,1.215,.14)}
 static func _frame(a:Vector3,b:Vector3)->Transform3D:
  return Transform3D(Basis(Quaternion(Vector3.UP,(b-a).normalized())),a)
 static func _pose(joints:Dictionary,role:String,time:float,clip:String)->Dictionary:
  var shoulder:Vector3=joints.weapon;var elbow:Vector3=joints.forearm_r;var wrist:Vector3=joints.hand_r;var angle=0.0
  if clip in ["attack","threat","victory"]:
-  var wind=Repair._smooth(time/.32);var strike=Repair._smooth((time-.32)/.36);var settle=1.0-Repair._smooth((time-.96)/.55)
+  var contact_phase=.44 if role=="pyada" else .50
+  var wind=Repair._smooth(time/.20);var strike=Repair._smooth((time-.20)/(contact_phase-.20));var settle=1.0-Repair._smooth((time-.54)/.44)
   if role=="pyada":
-   var ready:Vector3=joints.hand_r+Vector3(0,.04,-.06);var contact=Vector3(-.17,1.16,.24)
+   var ready:Vector3=joints.hand_r+Vector3(0,.04,-.06);var contact:Vector3=joints.hand_r+Vector3(0,-.055,.15)
    wrist=wrist.lerp(ready,wind).lerp(contact,strike).lerp(joints.hand_r,1.0-settle)
    angle=lerpf(-.12,1.30,strike)*wind*settle
   else:
    var ready=Vector3(-.28,.97,.02);var contact=Vector3(-.17,.70,.15)
    wrist=wrist.lerp(ready,wind).lerp(contact,strike).lerp(joints.hand_r,1.0-settle)
    angle=lerpf(-1.8,-.60,strike)*wind*settle
+ if role=="pyada":
+  var pose=Grip.solve(shoulder,joints.forearm_r,joints.hand_r,wrist,Basis(Vector3.RIGHT,angle))
+  return {"weapon":pose.upper,"forearm_r":pose.lower,"hand_r":pose.hand}
  var l1=shoulder.distance_to(joints.forearm_r);var l2=joints.forearm_r.distance_to(joints.hand_r)
  var axis=(wrist-shoulder).normalized();var distance=clampf(wrist.distance_to(shoulder),absf(l1-l2)+.001,l1+l2-.001);wrist=shoulder+axis*distance
  var along=(l1*l1-l2*l2+distance*distance)/(2*distance);var bend=sqrt(maxf(0,l1*l1-along*along))

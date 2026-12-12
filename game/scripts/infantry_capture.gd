@@ -2,6 +2,16 @@ extends RefCounted
 const Rig=preload("res://scripts/haathi_motion.gd")
 const Motion=preload("res://scripts/mounted_motion.gd")
 const CONTACT=.46
+static func staging(attacker:Node3D,victim:Node3D,direction:Vector3)->Vector3:
+ # Position the miniature from its actual posed spear tip, including the
+ # sculpt's lateral grip offset. A fixed center-to-center gap misses the body.
+ var rig=Rig.bind_rig(attacker);var rotation=attacker.rotation
+ attacker.rotation.y=atan2(direction.x,direction.z)
+ Motion.sample_clip(rig,"attack",.44)
+ var tip:Vector3=preload("res://scripts/court_rig_repair.gd").spear_tip(attacker)
+ var offset=tip-attacker.position
+ Rig.rest_pose(rig);attacker.rotation=rotation
+ return victim.position-Vector3(offset.x,0,offset.z)
 static func state(attacker: Node3D,victim: Node3D,direction: Vector3) -> Dictionary:
  var vr=Rig.bind_rig(victim);Rig.rest_pose(vr)
  var feet={}

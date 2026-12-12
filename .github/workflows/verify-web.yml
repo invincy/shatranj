@@ -41,21 +41,29 @@ jobs:
           set -euo pipefail
           godot --headless --path game --import > /tmp/import.log 2>&1
           if grep -E 'SCRIPT ERROR|^ERROR:' /tmp/import.log; then exit 1; fi
-          for test in test_rules test_rig_repair test_presentation test_knight_jump test_pedestal_slide test_animation_coverage test_capture_cinematics test_mobile test_training test_render_quality test_queen_arrow test_queen_deformation test_model_articulation test_tutorial_cues test_checkmate_story test_camera_academy test_portrait_hero test_board_readability test_piece_safety test_piece_safety_ui test_lesson_voice test_narration_speed; do
+          for test in test_rules test_rig_repair test_presentation test_knight_jump test_pedestal_slide test_animation_coverage test_capture_cinematics test_mobile test_training test_render_quality test_queen_arrow test_queen_deformation test_model_articulation test_tutorial_cues test_checkmate_story test_camera_academy test_portrait_hero test_board_readability test_piece_safety test_piece_safety_ui test_grip_constraints test_hit_response test_lesson_voice test_narration_speed; do
             timeout 300 godot --headless --path game --script "res://tests/$test.gd" > "/tmp/$test.log" 2>&1 || { cat "/tmp/$test.log"; exit 1; }
             cat "/tmp/$test.log"
             if grep -E 'SCRIPT ERROR|Assertion failed|failures=[1-9]' "/tmp/$test.log"; then exit 1; fi
           done
-      - name: Verify rendered team colors
+      - name: Verify rendered colors, grips and enemy hit response
         run: |
           set -euo pipefail
           if ! command -v xvfb-run >/dev/null; then
             sudo apt-get update -qq
             sudo apt-get install -y xvfb libgl1-mesa-dri
           fi
-          LIBGL_ALWAYS_SOFTWARE=1 timeout 120 xvfb-run -a godot --audio-driver Dummy --path game --script res://tests/test_team_palette.gd > /tmp/palette.log 2>&1
-          cat /tmp/palette.log
-          if grep -E 'SCRIPT ERROR|Assertion failed|failures=[1-9]' /tmp/palette.log; then exit 1; fi
+          for test in test_team_palette test_grip_visuals; do
+            LIBGL_ALWAYS_SOFTWARE=1 timeout 180 xvfb-run -a godot --audio-driver Dummy --path game --script "res://tests/$test.gd" > "/tmp/$test.log" 2>&1 || { cat "/tmp/$test.log"; exit 1; }
+            cat "/tmp/$test.log"
+            if grep -E 'SCRIPT ERROR|SHADER ERROR|Shader compilation failed|Assertion failed|failures=[1-9]' "/tmp/$test.log"; then exit 1; fi
+          done
+      - name: Save rendered miniature review
+        uses: actions/upload-artifact@v4
+        with:
+          name: miniature-grip-review
+          path: ~/.local/share/godot/app_userdata/**/grip-review/*.png
+          if-no-files-found: error
       - name: Export and package
         run: |
           set -euo pipefail

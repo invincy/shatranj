@@ -421,7 +421,7 @@ func _bow_release_point(node: Node3D) -> Vector3:
 	var prop=node.get_node_or_null("QueenArrow")
 	if prop:
 		prop.align_arrow()
-		return prop.global_position
+		return prop.nock_position
 	var skeleton=_royal_skeleton(node)
 	if skeleton:
 		var bone=skeleton.find_bone("hand_l")
@@ -621,6 +621,7 @@ func _piece(p: String, square: int) -> Node3D:
 	root.set_meta("piece",p)
 	if role=="rani":
 		preload("res://scripts/queen_rig_repair.gd").apply(root)
+		var string=preload("res://scripts/queen_bowstring.gd").new();string.name="BowString";root.add_child(string)
 		var arrow=preload("res://scripts/queen_arrow.gd").new();arrow.name="QueenArrow";root.add_child(arrow)
 	elif role=="oont":
 		var attachment=preload("res://scripts/court_lance.gd").new();attachment.name="LanceAttachment";root.add_child(attachment)
@@ -748,6 +749,7 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 		if str(record.piece).to_lower()=="r" and str(record.captured).to_lower() in ["r","n","b"]:reach=1.45
 		var staging=attacker.position if archer else destination-direction.normalized()*reach
 		if str(record.piece).to_lower()=="b": staging=MountedMotion.staging(attacker,victim,direction.normalized())
+		if str(record.piece).to_lower()=="p": staging=InfantryCapture.staging(attacker,victim,direction.normalized())
 		if str(record.piece).to_lower()=="n":
 			var last_leg=Vector3(0,0,signf(direction.z)) if absf(direction.x)>absf(direction.z) else Vector3(signf(direction.x),0,0)
 			staging=destination-last_leg*.65
@@ -861,11 +863,13 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 	_finish_move()
 
 func _capture_target(victim: Node3D) -> Vector3:
-	return victim.position+Vector3(0,1.05 if str(victim.get_meta("piece","")).to_lower() in ["r","n","b"] else .65,0)
+	var role=str(victim.get_meta("piece","")).to_lower()
+	return victim.position+Vector3.UP*float({"p":.95,"q":1.10,"k":1.14,"r":1.15,"n":1.23,"b":1.32}.get(role,.95))
 
 func _victim_hit(victim: Node3D) -> void:
 	if not is_instance_valid(victim) or victim.get_meta("hit_call_played",false):return
 	victim.set_meta("hit_call_played",true)
+	preload("res://scripts/hit_response.gd").apply(victim)
 	sound.animal(str(victim.get_meta("piece","")),"hurt")
 
 func _defender_recoil(p: float,victim: Node3D,state: Dictionary) -> void:
@@ -883,6 +887,13 @@ func _infantry_capture_frame(t: float,attacker: Node3D,victim: Node3D,state: Dic
 		else:_impact(_weapon_contact(attacker,"p"),false)
 
 func _infantry_capture(attacker: Node3D,victim: Node3D,direction: Vector3,serial: int) -> void:
+	# The spear's lateral socket needs an offset approach. Face the strike
+	# after arrival rather than retaining the direction of that approach.
+	var angle=wrapf(atan2(direction.x,direction.z)-attacker.rotation.y,-PI,PI)
+	if absf(angle)>.01:
+		active_tween=_presentation_tween();active_tween.tween_property(attacker,"rotation:y",attacker.rotation.y+angle,.20).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		await active_tween.finished
+		if serial!=animation_serial:return
 	var state=InfantryCapture.state(attacker,victim,direction)
 	attacker.set_meta("capture_state",state)
 	active_tween=_presentation_tween();active_tween.tween_method(_infantry_capture_frame.bind(attacker,victim,state,serial),0.0,1.0,1.65)
@@ -973,20 +984,41 @@ func _update_court_visibility() -> void:
 			var origin: Vector3=boundary.get_meta("boundary_origin")
 			boundary.visible=origin.normalized().dot(direction)<=.12
 
+	# Close encounter cameras can enter a foreground pavilion. Cut away only
+	# tents intersecting the camera-to-board sightline, and restore on overview.
+	if battlefield:
+		var forward=-camera.global_basis.z
+		var length_to_board=(.9-camera.global_position.y)/forward.y if forward.y<-.001 else 12.0
+		var focus=camera.global_position+forward*maxf(.1,length_to_board)
+		for tent in battlefield.get_children():
+			if not tent.has_meta("camera_bounds"):continue
+			var bounds:AABB=tent.get_meta("camera_bounds")
+			var start=tent.to_local(camera.global_position);var end=tent.to_local(focus)
+			tent.visible=not bounds.has_point(start) and bounds.intersects_segment(start,end)==null
+
 func _arrow(a: Vector3,b: Vector3) -> void:
 	var arrow:=Node3D.new(); world.add_child(arrow)
 	arrow.name="RoyalProjectile"
 	arrow.add_to_group("capture_effects")
-	var shaft:=MeshInstance3D.new(); var mesh:=CylinderMesh.new()
-	mesh.top_radius=.007; mesh.bottom_radius=.007; mesh.height=.46
-	shaft.mesh=mesh; shaft.material_override=_mat(GOLD,.5); arrow.add_child(shaft)
-	var tip:=MeshInstance3D.new(); var tip_mesh:=PrismMesh.new(); tip_mesh.size=Vector3(.044,.072,.014)
-	tip.mesh=tip_mesh; tip.material_override=_mat(LIGHT,.4); tip.position.y=.26; arrow.add_child(tip)
-	arrow.position=a; arrow.quaternion=Quaternion(Vector3.UP,(b-a).normalized())
+	preload("res://scripts/queen_arrow.gd").build(arrow)
+	_arrow_frame(0.0,arrow,a,b)
 	var flight_time=.48 if _tutorial_demo() else .22
-	var flight=arrow.create_tween(); flight.tween_property(arrow,"position",b,flight_time)
+	var flight=arrow.create_tween(); flight.tween_method(_arrow_frame.bind(arrow,a,b),0.0,1.0,flight_time)
 	await get_tree().create_timer(flight_time).timeout
 	if is_instance_valid(arrow): arrow.queue_free()
+
+func _arrow_frame(p: float, arrow: Node3D, start: Vector3, target: Vector3) -> void:
+	if not is_instance_valid(arrow):return
+	# Start with the held arrow's horizontal tangent; lower toward the chest
+	# along a smooth arc instead of cutting diagonally through the bow hand.
+	var forward=target-start;forward.y=0.0;forward=forward.normalized()
+	var first_tip=start+forward*.53
+	var delta=target-first_tip
+	var tip=first_tip+Vector3(delta.x*p,delta.y*p*p,delta.z*p)
+	var tangent=Vector3(delta.x,2.0*delta.y*p,delta.z).normalized()
+	if tangent.is_zero_approx():tangent=forward
+	arrow.global_position=tip-tangent*.53
+	arrow.global_basis=Basis(Quaternion(Vector3.UP,tangent))
 
 func _blade_impact(pos: Vector3) -> void:
 	sound.play("blade");_dust_burst(pos,false)
