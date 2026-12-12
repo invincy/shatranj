@@ -7,3 +7,4 @@ online/functions/node_modules/
 
 firestore-debug.log
 firebase-debug*.log
+online/test-results/

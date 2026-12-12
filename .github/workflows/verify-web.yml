@@ -28,7 +28,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: friend-lobby-review
-          path: ../friends-*.png
+          path: online/test-results/*.png
           if-no-files-found: error
       - run: npx --yes firebase-tools@13.24.1 emulators:exec --only firestore --project demo-shatranj-friends --config online/firebase.test.json "node online/functions/emulator-test.cjs"
   export:
