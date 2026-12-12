@@ -4,6 +4,8 @@ const LessonVoice=preload("res://scripts/lesson_voice.gd")
 var voice
 const Mate=preload("res://scripts/checkmate_story.gd")
 var story=Mate.new()
+const Safety=preload("res://scripts/piece_safety.gd")
+var safety=Safety.new()
 var language_button:Button
 var hint_button:Button
 var voice_status:Label
@@ -60,10 +62,10 @@ func _ready():
  layer=13
  saved_camera_offset=app.camera.v_offset
  completed=app.academy.completed.duplicate()
- for key in ["game","notation","last_move","facing_by_square","cinematic","flipped","board_look","view_yaw","view_tilt","view_distance"]:saved[key]=app.get(key)
+ for key in ["game","notation","last_move","facing_by_square","cinematic","flipped","board_look","view_yaw","view_tilt","view_distance","ended"]:saved[key]=app.get(key)
  var empty_notation:Array[String]=[]
  app.notation=empty_notation;app.last_move={};app.facing_by_square={};app.cinematic=false;app.flipped=false
- available=[0,1,2,3,4,5,6] if category=="basics" else [7,8,9]
+ available=[0,1,2,3,4,5,6] if category=="basics" else ([10,11,12,13,14,15] if category=="safety" else [7,8,9])
  panel=preload("res://scripts/lesson_card.gd").new();panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);panel.anchor_left=.72;panel.offset_left=10;panel.offset_right=-12;panel.offset_top=24;panel.offset_bottom=-24;add_child(panel)
  panel.add_theme_stylebox_override("panel",app._style(Color("10252ced"),Color("806e48"),12))
  var outer:=VBoxContainer.new();outer.add_theme_constant_override("separation",8);panel.add_child(outer)
@@ -75,11 +77,13 @@ func _ready():
  picker=OptionButton.new();picker.custom_minimum_size.y=44;picker.clip_text=true;picker.fit_to_longest_item=false;picker.clip_contents=true
  picker.add_theme_font_override("font",Labels.FONT);picker.get_popup().add_theme_font_override("font",Labels.FONT)
  for i in available:
-  var role=["p","r","b","n","q","k","k","r","n","q"][i]
+  var role=["p","r","b","n","q","k","k","r","n","q","n","p","p","r","n","k"][i]
   picker.add_icon_item(load("res://assets/icons/"+role+".svg"),Lessons.LESSONS[i].title,i)
  picker.add_theme_constant_override("icon_max_width",22)
  picker.item_selected.connect(func(item):load_lesson(picker.get_item_id(item)));top_bar=HBoxContainer.new();top_bar.add_theme_constant_override("separation",8);add_child(top_bar)
- hint_button=app._button("Hint",func():story.hint=true;feedback.text="Try b7. Your king guards that square.")
+ hint_button=app._button("Hint",func():
+  if index>=10:safety.hint(self)
+  else:story.hint=true;feedback.text="Try b7. Your king guards that square.")
  top_bar.add_child(hint_button)
  picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL;top_bar.add_child(picker)
  picker_caption=Labels.label("",20);picker_caption.add_theme_font_override("normal_font",Labels.display_font());picker_caption.add_theme_font_override("bold_font",Labels.display_font());picker_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);picker_caption.offset_left=12;picker_caption.offset_right=-30;picker_caption.offset_top=7;picker.add_child(picker_caption)
@@ -128,7 +132,7 @@ func layout():
   app.mobile_layout.rect(app.board_container,Vector2(0,66),Vector2(size.x*.66 if size.y<600 else size.x*.72,size.y-66))
   var left:float=app.board_container.size.x+8
   app.mobile_layout.rect(panel,Vector2(left,66),Vector2(size.x-left-10,size.y-76))
- if portrait_view:
+ if portrait_view and index<10:
   var portrait_width:float=clampf(panel.size.x*.46,138,190)
   var portrait_height:float=maxf(panel.size.y+110,portrait_width*2.2)
   portrait_space.custom_minimum_size.x=portrait_width-12
@@ -137,17 +141,24 @@ func layout():
   app.mobile_layout.rect(portrait_view,Vector2(panel.position.x+panel.size.x-portrait_width-4,panel.position.y+panel.size.y-(120 if complete else 68)-portrait_height*.96),Vector2(portrait_width,portrait_height))
   portrait_view.frame_model()
  if tutorial_badges:app.mobile_layout.rect(tutorial_badges,app.board_container.position,app.board_container.size)
- if not app.busy and not shot_active and phase in ["practice","complete"]:fit_board(54.0)
+ if not app.busy and not shot_active and phase in ["practice","complete"]:fit_board(74.0 if index>=10 else 54.0)
 func label(value:String,size:int)->Label:
  var result=app._label(value,size,app.LIGHT);result.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;return result
 func load_lesson(value:int):
  if app.busy:picker.select(available.find(index));return
+ for connection in voice.player.finished.get_connections():
+  if connection.callable.get_method()=="narration_finished":voice.player.finished.disconnect(connection.callable)
+ voice.stop()
  lesson_serial+=1;phase="demo";lesson_elapsed=0.0;motion_elapsed=0.0;pin_stage=""
  stop_camera()
  continue_prompt.hide()
  hint_button.hide()
  index=value;complete=false;selected=false;practice_target=-1;visual_caption="";picker.select(available.find(index));next_button.disabled=true;next_button.visible=false
  var lesson:Dictionary=Lessons.LESSONS[index]
+ if index>=10:
+  picker_caption.text="[b]"+lesson.title.split(" · ")[1]+"[/b]";heading.text=picker_caption.text;picker.text="";picker.icon=null
+  safety.start(self);return
+ portrait_view.show();portrait_space.show()
  app.game=app.Rules.new(lesson.fen)
  if DEMO_DEFENDERS.has(index) and phase=="demo":app.game.board[DEMO_DEFENDERS[index]]="p"
  app.notation.clear();app.last_move={};app.facing_by_square={};app.selected=-1;app._clear_markers();app._sync_pieces();app._update_ui();app.ended=false
@@ -155,7 +166,7 @@ func load_lesson(value:int):
  shot_history.clear()
  app._marker(lesson.from,app.GOLD,false)
  var display:String=lesson.title.split(" · ")[1]
- var role=["p","r","b","n","q","k","k","r","n","q"][index]
+ var role=["p","r","b","n","q","k","k","r","n","q","n","p","p","r","n","k"][index]
  var title:String="[img=20x20]res://assets/icons/"+role+".svg[/img] "+Labels.format_name(display)
  heading.text=title;picker_caption.text=title;picker.text="";picker.icon=null
  portrait_view.show_piece(str(app.game.board[lesson.from]),lesson.from)
@@ -176,6 +187,8 @@ func play_narration():
  voice_status.visible=not playing
  voice_status.text="Hinglish narration" if playing else "Audio unavailable — follow the written lesson"
 func tap(square:int):
+ if index>=10:
+  safety.tap(self,square);return
  if phase!="practice" or app.busy or complete:return
  var lesson:Dictionary=Lessons.LESSONS[index]
  if square==lesson.from:
@@ -196,6 +209,8 @@ func tap(square:int):
  feedback.text="Watch your piece move…";app._make_move(lesson.from,square)
 func move_finished():
  if phase=="leaving":return
+ if index>=10:
+  safety.move_finished(self);return
  if phase=="demo" and index==9:return
  if phase=="demo":
   finish_demonstration(lesson_serial);return
@@ -230,6 +245,8 @@ func leave():
 func icon_button(symbol:String,tip:String,action:Callable)->Button:
  var button=Button.new();button.icon=load("res://assets/ui/tutorial-"+symbol+".svg");button.tooltip_text=tip;button.custom_minimum_size=Vector2(44,44);button.flat=true;button.pressed.connect(action);return button
 func advance():
+ if index>=10:
+  safety.advance(self);return
  if not complete:return
  if index==available.back():app._show_academy()
  else:load_lesson(available[available.find(index)+1])
@@ -293,6 +310,7 @@ func _process(delta:float):
   progress_meter.max_value=available.size();progress_meter.value=app.academy.count(available)
   progress_caption.text=str(int(progress_meter.value))+" / "+str(available.size())+" lessons"
   progress.visible=app.academy.save_failed
+ if index>=10:return
  if index==9:
   if phase=="demo":story.update(self)
   return
@@ -351,6 +369,7 @@ func fit_board(tilt:float):
  if not portrait:d=maxf(d,13.0)
  app.camera.v_offset=0;app._set_view(0,tilt,d)
  board_v_offset=0.0
+ if index>=10:return
  if portrait:
   var edge=app._square_pos(0)+Vector3(-.69,-.05,.69)
   var actual=app.camera.unproject_position(edge)*app.board_container.size/Vector2(app.viewport.size)

@@ -24,6 +24,7 @@ func _process(_delta):
  if t.index<9 and t.index!=7 and t.phase in ["demo","demo_reset","waiting_cue"]:
   cue=t.VisualCues.cue(t.index,t.narration_time())
  var state=[t.camera_stage,t.index,t.phase,t.pin_stage,t.selected,t.practice_target,t.app.busy,t.story.beat,t.story.hint,cue,t.index==8 and t.narration_time()>=5.07]
+ if t.index>=10:state.append([t.safety.stage,t.safety.exercise,t.safety.selected_square,t.safety.feedback_routes,t.safety.waiting_follow])
  if state==previous:return
  previous=state
  var routes:Array=[]
@@ -36,6 +37,8 @@ func _process(_delta):
 
 func describe(routes:Array,frames:Array,cue:Array):
  var t=training
+ if t.index>=10:
+  t.safety.describe(t,routes,frames);return
  var lesson=t.Lessons.LESSONS[t.index]
  if t.index==7:
   var exposed=t.pin_stage=="exposed"

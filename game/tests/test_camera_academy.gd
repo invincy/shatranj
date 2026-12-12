@@ -34,10 +34,14 @@ func run():
   # Native wheel input must reach the ScrollContainer through lesson buttons.
   if size.y<700:
    menu.scroll.scroll_vertical=0
+   await frames() # Flush layout before measuring the wheel input target.
+   check(menu.scroll.get_v_scroll_bar().max_value>=menu.content.get_combined_minimum_size().y,"Expanded lesson list refreshes its scroll range")
    var wheel=InputEventMouseButton.new();wheel.button_index=MOUSE_BUTTON_WHEEL_DOWN;wheel.pressed=true;wheel.factor=5.0;wheel.position=menu.academy_headers.Basics.get_global_rect().get_center()
    root.push_input(wheel);await frames()
    check(menu.scroll.scroll_vertical>0,"Academy scrolls over lesson rows "+str(size))
   print("PASS Academy layout ",size)
+ if "--academy-layout-only" in OS.get_cmdline_user_args():
+  app.queue_free();await frames();print("ACADEMY_LAYOUT failures=",failures);quit(failures);return
  root.size=Vector2i(414,896)
  for index in range(9):
   if index in [0,7]:
