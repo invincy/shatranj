@@ -66,7 +66,7 @@ func describe(routes:Array,frames:Array,cue:Array):
    frames.append([target,Ink.DANGER])
  if t.phase!="practice" or t.app.busy:return
  var source:int=lesson.from
- frames.append([source,Ink.GOLD])
+ frames.append([source,Ink.GOLD,"selected"])
  if t.index==9 and t.story.hint:
   routes.append([[41,49],Ink.GOLD])
   frames.append([49,Ink.LIGHT])
@@ -78,18 +78,6 @@ func describe(routes:Array,frames:Array,cue:Array):
   caption="Choose a highlighted square"
   for move in t.app.game.legal_moves(source):
    if lesson.targets.is_empty() or move.to in lesson.targets:
-    frames.append([move.to,Ink.DANGER if t.app.game.board[move.to]!="" else Ink.LIGHT])
+    frames.append([move.to,Ink.DANGER if move.captured!="" else Ink.MOVE,"capture" if move.captured!="" else "move"])
 
-func _draw():
- if caption.is_empty():return
- var font=ThemeDB.fallback_font
- var text_size=font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,14)
- var box_size=text_size+Vector2(20,14)
- var at=Vector2((size.x-box_size.x)*.5,8)
- var style=StyleBoxFlat.new()
- style.bg_color=Color("0b191eee")
- style.border_color=Ink.GOLD
- style.set_border_width_all(1)
- style.set_corner_radius_all(8)
- draw_style_box(style,Rect2(at,box_size))
- draw_string(font,at+Vector2(10,20),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,14,Ink.LIGHT)
+# Instructions live in the bottom lesson card; no floating duplicate pill.

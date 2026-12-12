@@ -83,6 +83,7 @@ func update(t):
    var lesson=t.Lessons.LESSONS[t.index]
    show_position(t,lesson.fen)
    t.phase="practice"
+   t.fit_board(54.0)
    t.hint_button.show()
    t.feedback.text="Your turn! Can you give checkmate with your queen?"
    t.app._marker(lesson.from,t.app.GOLD,false)

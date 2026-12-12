@@ -8,3 +8,6 @@ static func format_name(value:String)->String:
 static func label(value:String,size:int)->RichTextLabel:
  var label=RichTextLabel.new();label.bbcode_enabled=true;label.fit_content=true;label.scroll_active=false;label.mouse_filter=Control.MOUSE_FILTER_IGNORE
  label.add_theme_font_override("normal_font",FONT);label.add_theme_font_override("bold_font",bold_font());label.add_theme_font_size_override("normal_font_size",size);label.add_theme_font_size_override("bold_font_size",size);label.text=format_name(value);return label
+
+static func display_font()->FontVariation:
+ var font=FontVariation.new();font.base_font=preload("res://assets/fonts/Cinzel.ttf");font.fallbacks=[FONT];return font

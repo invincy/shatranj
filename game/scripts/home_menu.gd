@@ -228,7 +228,7 @@ func show_computer():
  difficulty.select(app.computer.level-1);content.add_child(difficulty)
  text("Your army",18)
  var side:=OptionButton.new();side.custom_minimum_size.y=48;side.add_theme_font_size_override("font_size",18)
- side.add_item("Saffron · White · moves first");side.add_item("Emerald · Black · moves second");content.add_child(side)
+ side.add_item("Saffron · White · moves first");side.add_item("Royal Blue · Black · moves second");content.add_child(side)
  side.select(0 if app.computer.human_side=="w" else 1)
  text("Levels 1–10 adjust strength and thinking time. These are not Elo ratings. Undo returns to your turn.",14)
  action("Begin battle","Your pieces, the same cinematic battlefield",func():confirm_start(func():app._start_computer(difficulty.selected+1,"w" if side.selected==0 else "b")),"play",true)

@@ -7,12 +7,12 @@ func _ready():
  for pos in [Vector3(-6.5,.1,-5.5),Vector3(6.3,.1,-7),Vector3(-7.7,.1,2.4),Vector3(6.9,.1,4.4)]:
   var smoke=CPUParticles3D.new();smoke.name="CampSmoke";smoke.amount=12;smoke.lifetime=9;smoke.preprocess=9;smoke.position=pos;smoke.direction=Vector3.UP;smoke.spread=22;smoke.gravity=Vector3(.035,.015,0);smoke.initial_velocity_min=.16;smoke.initial_velocity_max=.32;smoke.scale_amount_min=.8;smoke.scale_amount_max=1.7;smoke.emission_shape=CPUParticles3D.EMISSION_SHAPE_SPHERE;smoke.emission_sphere_radius=.28
   var mesh=QuadMesh.new();mesh.size=Vector2(2.2,2.2);smoke.mesh=mesh
-  var mat=StandardMaterial3D.new();mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;mat.billboard_mode=BaseMaterial3D.BILLBOARD_PARTICLES;mat.albedo_texture=texture;mat.vertex_color_use_as_albedo=true;mat.albedo_color=Color(.68,.69,.65,.32);mat.no_depth_test=false;smoke.material_override=mat;smoke.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+  var mat=StandardMaterial3D.new();mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;mat.billboard_mode=BaseMaterial3D.BILLBOARD_PARTICLES;mat.albedo_texture=texture;mat.vertex_color_use_as_albedo=true;mat.albedo_color=Color(.68,.69,.65,.12);mat.no_depth_test=false;smoke.material_override=mat;smoke.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
   var gradient=Gradient.new();gradient.set_color(0,Color(1,1,1,0));gradient.set_color(1,Color(1,1,1,0));gradient.add_point(.18,Color(1,1,1,.8));gradient.add_point(.6,Color(1,1,1,.45));smoke.color_ramp=gradient;add_child(smoke)
  for x in [-6.2,6.2]:
   for z in [-3.0,2.0]:
    var mist=MeshInstance3D.new();var quad=QuadMesh.new();quad.size=Vector2(4,1.1);mist.mesh=quad;mist.position=Vector3(x,.15,z)
-   var mat=StandardMaterial3D.new();mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;mat.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED;mat.albedo_texture=texture;mat.albedo_color=Color(.65,.7,.68,.17);mist.material_override=mat;mist.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;add_child(mist);wisps.append(mist)
+   var mat=StandardMaterial3D.new();mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;mat.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED;mat.albedo_texture=texture;mat.albedo_color=Color(.65,.7,.68,.055);mist.material_override=mat;mist.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;add_child(mist);wisps.append(mist)
  debris()
 func smoke_texture()->ImageTexture:
  var image=Image.create(64,64,false,Image.FORMAT_RGBA8);var noise=FastNoiseLite.new();noise.seed=812;noise.frequency=.09

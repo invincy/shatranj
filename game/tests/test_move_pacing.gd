@@ -10,7 +10,7 @@ func run():
  while app.busy:await process_frame
  assert(Time.get_ticks_msec()-start>=1500)
  assert(t.complete and t.continue_prompt.visible and t.next_button.visible)
- assert(t.continue_prompt.get_global_rect().end.x<=414 and t.continue_prompt.position.y<140)
+ assert(t.continue_prompt.get_global_rect().end.x<=414 and t.panel.get_global_rect().encloses(t.continue_prompt.get_global_rect()))
  await RenderingServer.frame_post_draw;root.get_texture().get_image().save_png("user://tutorial-next-prompt.png")
  await create_timer(.5).timeout;assert(t.index==0)
  t.continue_prompt.pressed.emit();assert(t.index==1 and not t.continue_prompt.visible)

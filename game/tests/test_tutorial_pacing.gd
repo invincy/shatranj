@@ -35,7 +35,7 @@ func run():
    root.get_texture().get_image().save_png("user://tutorial-paced-"+str(index)+".png")
  t.tap(18);t.tap(35)
  while app.busy:await process_frame
- assert(t.next_button.visible and t.next_button.get_global_rect().position.y<60)
+ assert(t.next_button.visible and t.panel.get_global_rect().encloses(t.next_button.get_global_rect()))
  await RenderingServer.frame_post_draw
  root.get_texture().get_image().save_png("user://tutorial-paced-complete.png")
  app._show_home();assert(app.game==match_state and not app.busy)

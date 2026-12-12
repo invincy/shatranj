@@ -3,7 +3,9 @@ extends MeshInstance3D
 const EDGE=Color("322015")
 const GOLD=Color("ffc45c")
 const LIGHT=Color("fff0c0")
-const DANGER=Color("ff986e")
+const DANGER=Color("ff816e")
+const MOVE=Color("4fe5a2")
+var markers:Array=[]
 const SURFACE_HEIGHT=0.038
 var ink:=ImmediateMesh.new()
 var board
@@ -16,13 +18,14 @@ func _ready():
  material.vertex_color_use_as_albedo=true
  material.vertex_color_is_srgb=true
  material.cull_mode=BaseMaterial3D.CULL_DISABLED
+ material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
  material_override=material
 
 func render(routes:Array,frames:Array):
- ink.clear_surfaces()
+ ink.clear_surfaces();markers.clear()
  if routes.is_empty() and frames.is_empty():return
  ink.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
- for frame in frames:corners(frame[0],frame[1])
+ for frame in frames:mark(frame[0],frame[1],frame[2] if frame.size()>2 else "focus")
  for route in routes:ribbon(route[0],route[1])
  ink.surface_end()
 
@@ -40,18 +43,24 @@ func stroke(a:Vector3,b:Vector3,width:float,color:Color):
  triangle(a-side,a+side,b+side,color)
  triangle(a-side,b+side,b-side,color)
 
-func corners(square:int,color:Color):
- var origin=center(square)
- for x in [-1,1]:
-  for z in [-1,1]:
-   var corner=origin+Vector3(x*.445,0,z*.445)
-   var a=corner-Vector3(x*.215,0,0)
-   var b=corner-Vector3(0,0,z*.215)
-   stroke(a,corner,.115,EDGE)
-   stroke(corner,b,.115,EDGE)
-   var lift=Vector3.UP*.003
-   stroke(a+lift,corner+lift,.055,color)
-   stroke(corner+lift,b+lift,.055,color)
+func ring(square:int,inner:float,outer:float,color:Color):
+ var origin=center(square)+Vector3.UP*.003
+ for i in range(48):
+  var a=TAU*i/48.0;var b=TAU*(i+1)/48.0
+  var left=Vector3(cos(a),0,sin(a));var right=Vector3(cos(b),0,sin(b))
+  triangle(origin+left*inner,origin+left*outer,origin+right*outer,color)
+  triangle(origin+left*inner,origin+right*outer,origin+right*inner,color)
+func mark(square:int,color:Color,kind:String):
+ markers.append({"square":square,"kind":kind,"color":color})
+ match kind:
+  "move":
+   ring(square,0,.13,Color(MOVE,.70));ring(square,.105,.14,MOVE)
+  "capture":
+   ring(square,.425,.475,DANGER);ring(square,.38,.49,Color(DANGER,.18))
+  "selected":
+   ring(square,.38,.49,Color(GOLD,.22));ring(square,.425,.465,GOLD)
+  _:
+   ring(square,.24,.28,color)
 
 func ribbon(squares:Array,color:Color):
  var points:=PackedVector3Array()

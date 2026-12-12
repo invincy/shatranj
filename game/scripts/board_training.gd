@@ -51,15 +51,21 @@ var camera_tween:Tween
 var shot_active:=false
 var camera_stage:="board"
 var shot_history:Array[String]=[]
+var progress_meter:ProgressBar
+var progress_caption:Label
+var toolbar:HBoxContainer
+var saved_camera_offset:=0.0
+var board_v_offset:=0.0
 func _ready():
  layer=13
+ saved_camera_offset=app.camera.v_offset
  completed=app.academy.completed.duplicate()
  for key in ["game","notation","last_move","facing_by_square","cinematic","flipped","board_look","view_yaw","view_tilt","view_distance"]:saved[key]=app.get(key)
  var empty_notation:Array[String]=[]
  app.notation=empty_notation;app.last_move={};app.facing_by_square={};app.cinematic=false;app.flipped=false
  available=[0,1,2,3,4,5,6] if category=="basics" else [7,8,9]
- panel=PanelContainer.new();panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);panel.anchor_left=.72;panel.offset_left=10;panel.offset_right=-12;panel.offset_top=24;panel.offset_bottom=-24;add_child(panel)
- panel.add_theme_stylebox_override("panel",app._style(Color("102326"),Color("8c734a"),4))
+ panel=preload("res://scripts/lesson_card.gd").new();panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);panel.anchor_left=.72;panel.offset_left=10;panel.offset_right=-12;panel.offset_top=24;panel.offset_bottom=-24;add_child(panel)
+ panel.add_theme_stylebox_override("panel",app._style(Color("10252ced"),Color("806e48"),12))
  var outer:=VBoxContainer.new();outer.add_theme_constant_override("separation",8);panel.add_child(outer)
  var body:=HBoxContainer.new();body.add_theme_constant_override("separation",8);body.size_flags_vertical=Control.SIZE_EXPAND_FILL;outer.add_child(body)
  var scroll:=ScrollContainer.new();scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL;body.add_child(scroll)
@@ -76,31 +82,35 @@ func _ready():
  hint_button=app._button("Hint",func():story.hint=true;feedback.text="Try b7. Your king guards that square.")
  top_bar.add_child(hint_button)
  picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL;top_bar.add_child(picker)
- picker_caption=Labels.label("",18);picker_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);picker_caption.offset_left=12;picker_caption.offset_right=-30;picker_caption.offset_top=7;picker.add_child(picker_caption)
+ picker_caption=Labels.label("",20);picker_caption.add_theme_font_override("normal_font",Labels.display_font());picker_caption.add_theme_font_override("bold_font",Labels.display_font());picker_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);picker_caption.offset_left=12;picker_caption.offset_right=-30;picker_caption.offset_top=7;picker.add_child(picker_caption)
  heading=Labels.label("",23);box.add_child(heading)
  feedback=label("",16);box.add_child(feedback)
- progress=label("",12);box.add_child(progress)
+ progress=label("",12);progress.visible=false;box.add_child(progress)
  voice=LessonVoice.new();voice.sound=app.sound;add_child(voice)
  voice_status=label("Hinglish narration",12);voice_status.modulate.a=.7;voice_status.visible=false;box.add_child(voice_status)
- var tools_row:=HBoxContainer.new();tools_row.add_theme_constant_override("separation",4);outer.add_child(tools_row)
- language_button=Button.new();language_button.custom_minimum_size.y=44;language_button.tooltip_text="Change lesson language";tools_row.add_child(language_button)
+ var meter_row=HBoxContainer.new();meter_row.add_theme_constant_override("separation",10);outer.add_child(meter_row)
+ progress_caption=label("",10);progress_caption.autowrap_mode=TextServer.AUTOWRAP_OFF;progress_caption.custom_minimum_size.x=78;progress_caption.modulate.a=.72;meter_row.add_child(progress_caption)
+ progress_meter=ProgressBar.new();progress_meter.show_percentage=false;progress_meter.size_flags_horizontal=Control.SIZE_EXPAND_FILL;progress_meter.custom_minimum_size.y=5;progress_meter.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+ var track=StyleBoxFlat.new();track.bg_color=Color("2d4145");track.set_corner_radius_all(3);progress_meter.add_theme_stylebox_override("background",track)
+ var fill=track.duplicate();fill.bg_color=Color("d5b36d");progress_meter.add_theme_stylebox_override("fill",fill);meter_row.add_child(progress_meter)
+ continue_prompt=app._button("Next lesson →",advance);continue_prompt.tooltip_text="Move completed. Continue to the next lesson.";continue_prompt.visible=false;continue_prompt.custom_minimum_size.y=48;continue_prompt.size_flags_horizontal=Control.SIZE_EXPAND_FILL;continue_prompt.add_theme_font_size_override("font_size",18)
+ continue_prompt.add_theme_stylebox_override("normal",app._style(Color("c9a557"),Color("ecd396"),9));continue_prompt.add_theme_color_override("font_color",Color("14201c"));outer.add_child(continue_prompt)
+ next_button=continue_prompt
+ toolbar=HBoxContainer.new();toolbar.add_theme_constant_override("separation",2);outer.add_child(toolbar)
+ language_button=Button.new();language_button.custom_minimum_size=Vector2(44,48);language_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;language_button.tooltip_text="Change lesson language";toolbar.add_child(language_button)
  language_button.pressed.connect(func():
   if app.busy:return
   story.language="gu" if story.language=="hi" else "hi";load_lesson(index))
- tools_row.add_child(icon_button("back", "Lesson list", app._show_academy))
- tools_row.add_child(icon_button("replay", "Replay guided lesson", func():load_lesson(index)))
- voice_mute=icon_button("sound", "Mute narration", func():pass);voice_mute.toggle_mode=true;voice_mute.button_pressed=LessonVoice.muted;tools_row.add_child(voice_mute)
- voice_mute.toggled.connect(func(value):voice.set_muted(value);voice_mute.icon=load("res://assets/ui/tutorial-"+("muted" if value else "sound")+".svg");voice_mute.tooltip_text="Unmute narration" if value else "Mute narration";voice_status.text="Voice muted" if value else "Hinglish narration")
- voice_mute.icon=load("res://assets/ui/tutorial-"+("muted" if LessonVoice.muted else "sound")+".svg")
- tools_row.add_child(icon_button("retry", "Watch demonstration again", func():load_lesson(index)))
- var more=MenuButton.new();more.text="⋯";more.tooltip_text="Board zoom";more.custom_minimum_size=Vector2(44,44);tools_row.add_child(more)
+ toolbar.add_child(toolbar_button("list","Lessons","Choose another lesson",app._show_academy))
+ toolbar.add_child(toolbar_button("replay","Replay","Replay this lesson",func():load_lesson(index)))
+ voice_mute=toolbar_button("sound","Voice","Mute narration",func():pass);voice_mute.toggle_mode=true;voice_mute.button_pressed=LessonVoice.muted;toolbar.add_child(voice_mute)
+ voice_mute.toggled.connect(func(value):voice.set_muted(value);voice_mute.get_meta("image").texture=load("res://assets/ui/tutorial-"+("muted" if value else "sound")+".svg");voice_mute.tooltip_text="Unmute narration" if value else "Mute narration")
+ voice_mute.get_meta("image").texture=load("res://assets/ui/tutorial-"+("muted" if LessonVoice.muted else "sound")+".svg")
+ var more=MenuButton.new();style_tool(more,"view","View");more.tooltip_text="Board view and zoom";toolbar.add_child(more)
  more.get_popup().add_item("Zoom in",0);more.get_popup().add_item("Zoom out",1)
- more.get_popup().id_pressed.connect(func(id):app.mobile_layout.zoom(-1.5 if id==0 else 1.5))
- next_button=app._button("Next →",advance);next_button.tooltip_text="Next lesson";top_bar.add_child(next_button)
- tutorial_badges=preload("res://scripts/piece_badges.gd").new();tutorial_badges.game_view=app;tutorial_badges.tutorial=true;tutorial_badges.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(tutorial_badges)
+ more.get_popup().id_pressed.connect(func(id):app.mobile_layout.zoom(-1.0 if id==0 else 1.0))
+ tutorial_badges=preload("res://scripts/piece_badges.gd").new();tutorial_badges.game_view=app;tutorial_badges.tutorial=true;tutorial_badges.enabled=false;tutorial_badges.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(tutorial_badges)
  guidance=preload("res://scripts/tutorial_guidance.gd").new();guidance.training=self;add_child(guidance)
- continue_prompt=app._button("Well done!  Next lesson →",advance);continue_prompt.tooltip_text="Move completed. Continue to the next lesson.";continue_prompt.visible=false;continue_prompt.add_theme_font_size_override("font_size",18)
- continue_prompt.add_theme_stylebox_override("normal",app._style(Color("77541e"),app.GOLD,8));continue_prompt.add_theme_color_override("font_color",Color("fff0bf"));add_child(continue_prompt)
  layout();load_lesson(start_index if start_index in available else available[0])
 func layout():
  if not panel:return
@@ -110,7 +120,7 @@ func layout():
  app.camera.keep_aspect=Camera3D.KEEP_WIDTH if portrait else Camera3D.KEEP_HEIGHT
  if heading:heading.visible=size.x>=1000 and size.y>=600
  if portrait:
-  var panel_height:float=clampf(size.y*.26,210,240)
+  var panel_height:float=clampf(size.y*.28,224,256)+(50 if complete else 0)
   var panel_top:float=size.y-panel_height-10
   app.mobile_layout.rect(app.board_container,Vector2(0,66),Vector2(size.x,panel_top-60))
   app.mobile_layout.rect(panel,Vector2(10,panel_top),Vector2(size.x-20,panel_height))
@@ -122,14 +132,12 @@ func layout():
   var portrait_width:float=clampf(panel.size.x*.46,138,190)
   var portrait_height:float=maxf(panel.size.y+110,portrait_width*2.2)
   portrait_space.custom_minimum_size.x=portrait_width-12
-  portrait_view.foot_anchor_y=panel.position.y+panel.size.y-60
+  portrait_view.foot_anchor_y=panel.position.y+panel.size.y-(120 if complete else 68)
   portrait_view.head_ceiling=panel.position.y-40 if portrait else INF
-  app.mobile_layout.rect(portrait_view,Vector2(panel.position.x+panel.size.x-portrait_width-4,panel.position.y+panel.size.y-60-portrait_height*.96),Vector2(portrait_width,portrait_height))
+  app.mobile_layout.rect(portrait_view,Vector2(panel.position.x+panel.size.x-portrait_width-4,panel.position.y+panel.size.y-(120 if complete else 68)-portrait_height*.96),Vector2(portrait_width,portrait_height))
   portrait_view.frame_model()
  if tutorial_badges:app.mobile_layout.rect(tutorial_badges,app.board_container.position,app.board_container.size)
- if continue_prompt:
-  var width:float=minf(300,app.board_container.size.x-24)
-  app.mobile_layout.rect(continue_prompt,Vector2(app.board_container.position.x+(app.board_container.size.x-width)*.5,app.board_container.position.y+16),Vector2(width,52))
+ if not app.busy and not shot_active and phase in ["practice","complete"]:fit_board(54.0)
 func label(value:String,size:int)->Label:
  var result=app._label(value,size,app.LIGHT);result.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;return result
 func load_lesson(value:int):
@@ -143,7 +151,7 @@ func load_lesson(value:int):
  app.game=app.Rules.new(lesson.fen)
  if DEMO_DEFENDERS.has(index) and phase=="demo":app.game.board[DEMO_DEFENDERS[index]]="p"
  app.notation.clear();app.last_move={};app.facing_by_square={};app.selected=-1;app._clear_markers();app._sync_pieces();app._update_ui();app.ended=false
- app.board_look=Vector3(0,.1,0);app._set_view(0,88,13.2)
+ app.board_look=Vector3(0,.1,0);fit_board(88.0)
  shot_history.clear()
  app._marker(lesson.from,app.GOLD,false)
  var display:String=lesson.title.split(" · ")[1]
@@ -174,7 +182,7 @@ func tap(square:int):
   selected=true;app._select(square)
   if index==9:
    feedback.text="Which queen move gives checkmate?";return
-  feedback.text="Now tap a highlighted destination.\nGreen: move · Coral: capture";return
+  feedback.text="Choose a square.\nGreen: move\nCoral: capture";return
  if not selected:
   feedback.text="First tap the gold-marked piece on "+app.Rules.square_name(lesson.from)+".";return
  var legal:=false
@@ -196,16 +204,18 @@ func move_finished():
  app.camera.position=app.board_camera;app.camera.look_at(app.board_look)
  app.academy.finish(index)
  phase="complete";complete=true;selected=false;completed[index]=true;next_button.disabled=false;next_button.visible=true
- next_button.text="Finish ✓" if index==available.back() else "Next →"
- continue_prompt.text="Well done!  Finish lessons ✓" if index==available.back() else "Well done!  Next lesson →"
+ next_button.text="Back to Academy ✓" if index==available.back() else "Next lesson →"
+ continue_prompt.text=next_button.text
  continue_prompt.show()
  hint_button.hide()
- feedback.text="Well done! Tap the gold button to continue.\n"+("Both the Raja and Haathi moved together." if index==6 else ("Your Ghoda now attacks the king on c7 and the rook on f6." if index==8 else ("You removed the pinning rook and kept your Raja safe." if index==7 else "You made a legal move on the battlefield.")))
+ var result="Double attack!" if index==8 else ("King protected." if index==7 else ("Castling complete." if index==6 else "Move complete."))
+ feedback.text=result+"\nTap "+("Back to Academy" if index==available.back() else "Next lesson")+" below."
  progress.text=str(app.academy.count(available))+" / "+str(available.size())+" completed"
- if index==9:feedback.text="Checkmate! Your king protects your queen on b7."
+ if index==9:feedback.text="Checkmate!\nTap Back to Academy below."
  if app.academy.save_failed:progress.text+=" · Could not save on this device"
  if index==8:
   app._marker(50,app.GOLD,false);app._marker(45,app.GOLD,false)
+ layout()
 func leave():
  phase="leaving";lesson_serial+=1
  stop_camera()
@@ -214,13 +224,14 @@ func leave():
  app.training=null
  for key in saved:app.set(key,saved[key])
  app.selected=-1;app._clear_markers();app._sync_pieces();app._update_ui();app._set_view(app.view_yaw,app.view_tilt,app.view_distance)
+ app.camera.v_offset=saved_camera_offset
  queue_free()
 
 func icon_button(symbol:String,tip:String,action:Callable)->Button:
  var button=Button.new();button.icon=load("res://assets/ui/tutorial-"+symbol+".svg");button.tooltip_text=tip;button.custom_minimum_size=Vector2(44,44);button.flat=true;button.pressed.connect(action);return button
 func advance():
  if not complete:return
- if index==available.back():app._show_home()
+ if index==available.back():app._show_academy()
  else:load_lesson(available[available.find(index)+1])
 func set_camera_stage(value:String):
  camera_stage=value;shot_history.append(value)
@@ -238,7 +249,7 @@ func demonstrate(serial:int):
  await get_tree().create_timer(.6).timeout
  if serial!=lesson_serial or phase!="demo":return
  set_camera_stage("movement")
- await camera_shot(app.board_camera,app.board_look,.5)
+ await camera_shot(app.board_camera,app.board_look,.35)
  if serial!=lesson_serial or phase!="demo":return
  # Keep the narrated movement/capture onsets from the existing recordings.
  # Short introductions fit before them; no speed or audio edits are needed.
@@ -257,16 +268,17 @@ func stop_camera():
  if camera_tween and camera_tween.is_running():camera_tween.custom_step(1000.0)
  shot_active=false;camera_stage="board"
 func camera_shot(position:Vector3,target:Vector3,duration:float):
- camera_tween=create_tween()
+ camera_tween=create_tween().set_parallel(true)
  camera_tween.tween_method(app._camera_blend.bind(app.camera.position,position,app.camera.quaternion,app._look_quat(position,target)),0.0,1.0,duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+ camera_tween.tween_property(app.camera,"v_offset",0.0 if camera_stage in ["introduction","capture"] else board_v_offset,duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
  await camera_tween.finished
 func finish_demonstration(serial:int):
  motion_elapsed=lesson_elapsed-motion_started
  phase="demo_reset";pin_stage="";set_camera_stage("return")
  # Let the capture/arrival read before returning to the full board.
- await get_tree().create_timer(.45).timeout
+ await get_tree().create_timer(.35).timeout
  if serial!=lesson_serial or phase!="demo_reset":return
- await camera_shot(app.board_camera,app.board_look,.5)
+ await camera_shot(app.board_camera,app.board_look,.35)
  if serial!=lesson_serial or phase!="demo_reset":return
  shot_active=false;app.cinematic=false;set_camera_stage("board")
  var lesson:Dictionary=Lessons.LESSONS[index]
@@ -277,6 +289,10 @@ func narration_time()->float:
  return voice.player.get_playback_position() if voice and voice.player.playing else lesson_elapsed
 func _process(delta:float):
  lesson_elapsed+=delta
+ if progress_meter:
+  progress_meter.max_value=available.size();progress_meter.value=app.academy.count(available)
+  progress_caption.text=str(int(progress_meter.value))+" / "+str(available.size())+" lessons"
+  progress.visible=app.academy.save_failed
  if index==9:
   if phase=="demo":story.update(self)
   return
@@ -288,9 +304,7 @@ func _process(delta:float):
  if phase=="waiting_cue":
   var timeline=voice.player.get_playback_position() if voice.player.playing else lesson_elapsed
   if timeline>=PRACTICE_CUES[index]:
-   phase="practice";shot_active=false;set_camera_stage("board")
-   app._marker(Lessons.LESSONS[index].from,app.GOLD,false)
-   feedback.text="Your turn — tap "+app.Rules.square_name(Lessons.LESSONS[index].from)+"\n"+Lessons.LESSONS[index].task
+   enter_practice(lesson_serial)
 
 func demonstrate_pin(serial:int):
  # Keep all three pieces visible. Only the model moves in the hypothetical
@@ -320,3 +334,38 @@ func demonstrate_pin(serial:int):
  feedback.text="A legal escape\nCapture e8 along the e-file. Your king stays safe."
  phase="waiting_cue"
  app._animate(rook,"idle")
+
+func style_tool(button:Button,symbol:String,caption:String):
+ button.custom_minimum_size=Vector2(44,50);button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;button.flat=true
+ for state in ["normal","hover","pressed","focus"]:button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+ var box=VBoxContainer.new();box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);box.offset_top=5;box.offset_bottom=-3;box.mouse_filter=Control.MOUSE_FILTER_IGNORE;box.add_theme_constant_override("separation",2);button.add_child(box)
+ var image=TextureRect.new();image.texture=load("res://assets/ui/tutorial-"+symbol+".svg");image.custom_minimum_size=Vector2(22,22);image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;image.size_flags_horizontal=Control.SIZE_SHRINK_CENTER;image.mouse_filter=Control.MOUSE_FILTER_IGNORE;box.add_child(image);button.set_meta("image",image)
+ var name=label(caption,10);name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;name.mouse_filter=Control.MOUSE_FILTER_IGNORE;box.add_child(name)
+func toolbar_button(symbol:String,caption:String,tip:String,callback:Callable)->Button:
+ var button=Button.new();style_tool(button,symbol,caption);button.tooltip_text=tip;button.pressed.connect(callback);return button
+func fit_board(tilt:float):
+ app._refresh_render_resolution()
+ var portrait=get_viewport().get_visible_rect().size.y>get_viewport().get_visible_rect().size.x
+ var tangent=tan(deg_to_rad(app.camera.fov*.5))
+ var d=4.69/(tangent*.94)+4.69*cos(deg_to_rad(tilt))
+ if not portrait:d=maxf(d,13.0)
+ app.camera.v_offset=0;app._set_view(0,tilt,d)
+ board_v_offset=0.0
+ if portrait:
+  var edge=app._square_pos(0)+Vector3(-.69,-.05,.69)
+  var actual=app.camera.unproject_position(edge)*app.board_container.size/Vector2(app.viewport.size)
+  var depth=-(app.camera.global_transform.affine_inverse()*edge).z
+  board_v_offset=(app.board_container.size.y-58.0-actual.y)*2.0*depth*tangent/app.board_container.size.x
+  app.camera.v_offset=board_v_offset
+func enter_practice(serial:int):
+ phase="practice_ready"
+ var start=app.camera.position;var rotation=app.camera.quaternion;var offset=app.camera.v_offset
+ fit_board(54.0)
+ var destination=app.board_camera
+ app.camera.position=start;app.camera.quaternion=rotation;app.camera.v_offset=offset
+ set_camera_stage("board")
+ await camera_shot(destination,app.board_look,.30)
+ if serial!=lesson_serial or phase!="practice_ready":return
+ phase="practice";shot_active=false
+ app._marker(Lessons.LESSONS[index].from,app.GOLD,false)
+ feedback.text="Your turn — tap "+app.Rules.square_name(Lessons.LESSONS[index].from)+"\n"+Lessons.LESSONS[index].task

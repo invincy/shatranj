@@ -1,6 +1,6 @@
 extends Control
 var game_view: Node
-var enabled := true
+var enabled := false
 var opacity := .55
 var tutorial := false
 var icons: Dictionary = {}
