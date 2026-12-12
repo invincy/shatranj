@@ -60,9 +60,9 @@ static func _repair(node:MeshInstance3D,role:String)->void:
     var bounds=_bounds(v,group);var span:Vector3=bounds[1]-bounds[0]
     if span.y>1.45 and span.x<.20 and span.z<.32:
      _lock(b,w,stride,group,hand,fixed);rigid.append({"name":"spear","bone":"hand_r","vertices":group})
-   var shoulder=Vector3(-.25,1.28,-.07);var elbow=Vector3(-.31,1.10,-.06)
    var tip:Vector3=node.get_meta("court_repair_report",{}).get("spear_tip",Vector3(-.40,1.76,.10))
-   var wrist=Vector3(tip.x+.045,1.16,tip.z-.13)
+   var joints=preload("res://scripts/court_arm_fit.gd").pawn_joints(tip)
+   var shoulder:Vector3=joints.weapon;var elbow:Vector3=joints.forearm_r;var wrist:Vector3=joints.hand_r
    for i in v.size():
     if fixed.has(i):continue
     var p=v[i]
@@ -85,6 +85,13 @@ static func _repair(node:MeshInstance3D,role:String)->void:
     b[i*stride+1]=weapon;w[i*stride+1]=uw*mask
     b[i*stride+2]=forearm;w[i*stride+2]=(1.0-uw-hw)*mask
     b[i*stride+3]=hand;w[i*stride+3]=hw*mask
+   var palm=[]
+   for i in v.size():
+    var p=v[i]
+    var fist=(p.x<-.32 and p.y>1.075 and p.y<1.225 and p.z>.018) if tip.x<-.42 else (p.x<-.30 and p.y>1.165 and p.y<1.31 and p.z>.13)
+    if not fixed.has(i) and fist:
+     Repair._set_weights(b,w,i,stride,hand);fixed[i]=true;palm.append(i)
+   rigid.append({"name":"palm","bone":"hand_r","vertices":palm})
   elif role=="raja":
    var cut=PackedInt32Array()
    for k in range(0,idx.size(),3):

@@ -3,6 +3,10 @@ extends RefCounted
 ## queen has straight, wider arms; its nearest-point weights are not usable here.
 const Repair=preload("res://scripts/court_rig_repair.gd")
 const Rig=preload("res://scripts/haathi_motion.gd")
+const Grip=preload("res://scripts/grip_pose.gd")
+const STRING_OFFSET=Vector3(-.061,.061,-.058)
+const DRAW_DIRECTION=Vector3(-0.724702747327,0,-0.689061628606)
+const DRAW_CONTACT=Vector3(-.008,-.024,.008)
 const JOINTS={
  "arm":Vector3(.148,.753,.018),"forearm_l":Vector3(.148,.637,.035),"hand_l":Vector3(.211,.649,.070),
  "weapon":Vector3(-.148,.753,.018),"forearm_r":Vector3(-.185,.610,.053),"hand_r":Vector3(-.205,.484,.072)}
@@ -31,7 +35,8 @@ static func apply(root:Node)->void:
  for side in ["l","r"]:
   var upper="arm" if side=="l" else "weapon"
   var elbow="forearm_"+side;var hand="hand_"+side
-  desired[upper]=_frame(JOINTS[upper],JOINTS[elbow]);desired[elbow]=_frame(JOINTS[elbow],JOINTS[hand]);desired[hand]=Transform3D(Basis.IDENTITY,JOINTS[hand])
+  var chain=Grip.rest(JOINTS[upper],JOINTS[elbow],JOINTS[hand])
+  desired[upper]=chain.upper;desired[elbow]=chain.lower;desired[hand]=chain.hand
  # Parents precede children in the imported Skeleton3D.
  for i in sk.get_bone_count():
   var name=sk.get_bone_name(i)
@@ -62,14 +67,15 @@ static func apply(root:Node)->void:
     if clip in ["attack","threat"]:
      lift=Repair._smooth(time/.48)*(1.0-Repair._smooth((time-1.08)/.46))
      draw=Repair._smooth((time-.36)/.38)*(1.0-Repair._smooth((time-.80)/.10))
-    var poses=_arms(lift,draw)
+    var release=Repair._smooth((time-.80)/.13) if clip in ["attack","threat"] else 0.0
+    var poses=_arms(lift,draw,release)
     var pose:Transform3D=sk.get_bone_rest(bone)
     if desired.has(name):
      var global:Transform3D=mesh_to_skeleton*poses[name]
      var parent=sk.get_bone_parent(bone);var parent_name=sk.get_bone_name(parent)
      var parent_global:Transform3D=mesh_to_skeleton*poses[parent_name] if poses.has(parent_name) else sk.get_bone_global_rest(parent)
      pose=parent_global.affine_inverse()*global
-    elif name=="bow_draw":pose.origin.z-=.035*draw
+    elif name=="bow_draw":pose.origin+=DRAW_DIRECTION*.035*draw
     anim.position_track_insert_key(tracks[0],time,pose.origin)
     anim.rotation_track_insert_key(tracks[1],time,pose.basis.get_rotation_quaternion())
     anim.scale_track_insert_key(tracks[2],time,Vector3.ONE)
@@ -81,23 +87,19 @@ static func apply(root:Node)->void:
  root.set_meta("queen_binding",report)
 static func _frame(a:Vector3,b:Vector3)->Transform3D:
  return Transform3D(Basis(Quaternion(Vector3.UP,(b-a).normalized())),a)
-static func _arms(lift:float,draw:float)->Dictionary:
- var result={}
- for side in ["l","r"]:
-  var upper="arm" if side=="l" else "weapon";var elbow="forearm_"+side;var hand="hand_"+side
-  var shoulder:Vector3=JOINTS[upper];var wrist:Vector3=JOINTS[hand]
-  var goal=Vector3(.148,.785,.205) if side=="l" else Vector3(.087,.780,.147-.035*draw)
-  wrist=wrist.lerp(goal,lift)
-  var l1=shoulder.distance_to(JOINTS[elbow]);var l2=JOINTS[elbow].distance_to(JOINTS[hand])
-  var axis=(wrist-shoulder).normalized();var distance=clampf(shoulder.distance_to(wrist),absf(l1-l2)+.001,l1+l2-.001)
-  wrist=shoulder+axis*distance
-  var along=(l1*l1-l2*l2+distance*distance)/(2*distance)
-  var bend=sqrt(maxf(0,l1*l1-along*along))
-  var pole:Vector3=(JOINTS[elbow]-shoulder).lerp(Vector3(.08 if side=="l" else -.16,-.02,.15),lift)
-  pole=(pole-axis*pole.dot(axis)).normalized()
-  var joint=shoulder+axis*along+pole*bend
-  result[upper]=_frame(shoulder,joint);result[elbow]=_frame(joint,wrist);result[hand]=Transform3D(Basis.IDENTITY,wrist)
- return result
+static func _arms(lift:float,draw:float,release:float=0.0)->Dictionary:
+ var start:Vector3=JOINTS.hand_l-JOINTS.arm
+ var finish=Vector3(.10,.815,.15)-JOINTS.arm
+ # Lift along an arc, keeping the elbow out of a deep shoulder fold.
+ var wrist:Vector3=JOINTS.arm+start.normalized().slerp(finish.normalized(),lift)*lerpf(start.length(),finish.length(),lift)
+ var yaw=-atan2(-STRING_OFFSET.x,-STRING_OFFSET.z)*lift
+ var left=Grip.solve(JOINTS.arm,JOINTS.forearm_l,JOINTS.hand_l,wrist,Basis(Vector3.UP,yaw))
+ var hand_pull=maxf(draw,release*1.2)
+ var nock:Vector3=left.hand*(STRING_OFFSET+DRAW_DIRECTION*.035*hand_pull)
+ var contact:Vector3=(JOINTS.hand_r+DRAW_CONTACT).lerp(nock,lift)
+ var pole=(JOINTS.forearm_r-JOINTS.weapon).lerp(Vector3(-.06,.03,.10),lift)
+ var right=Grip.socket(JOINTS.weapon,JOINTS.forearm_r,JOINTS.hand_r,contact,DRAW_CONTACT,pole)
+ return {"arm":left.upper,"forearm_l":left.lower,"hand_l":left.hand,"weapon":right.upper,"forearm_r":right.lower,"hand_r":right.hand}
 static func _weights(node:MeshInstance3D)->Dictionary:
  var src:ArrayMesh=node.mesh;var dst=ArrayMesh.new();var report={"bow_vertices":0,"string_vertices":0,"arm_vertices":0}
  var body=Repair._binding(node.skin,"body");var hand=Repair._binding(node.skin,"hand_l");var draw=Repair._binding(node.skin,"bow_draw")
@@ -106,6 +108,7 @@ static func _weights(node:MeshInstance3D)->Dictionary:
  for surface in src.get_surface_count():
   var a=src.surface_get_arrays(surface);var v:PackedVector3Array=a[Mesh.ARRAY_VERTEX];var b:PackedInt32Array=a[Mesh.ARRAY_BONES];var w:PackedFloat32Array=a[Mesh.ARRAY_WEIGHTS];var indices:PackedInt32Array=a[Mesh.ARRAY_INDEX];var stride=b.size()/v.size()
   var props={}
+  var old_string={}
   for group in Repair._components(v,indices).values():
    var lo:Vector3=v[group[0]];var hi=lo
    for i in group:lo=lo.min(v[i]);hi=hi.max(v[i])
@@ -115,6 +118,7 @@ static func _weights(node:MeshInstance3D)->Dictionary:
    if bow or string:
     for i in group:
      props[i]=true
+     if string:old_string[i]=true
      var blend=1.0-absf((v[i].y-lo.y)/span.y*2.0-1.0) if string else 0.0
      Repair._set_weights(b,w,i,stride,hand,draw,blend)
      report["string_vertices" if string else "bow_vertices"]+=1
@@ -167,11 +171,25 @@ static func _weights(node:MeshInstance3D)->Dictionary:
    b[i*stride+2]=Repair._binding(node.skin,wrist);w[i*stride+2]=hand_weight*mask
    b[i*stride+3]=body;w[i*stride+3]=1.0-mask
    report.arm_vertices+=1
+  for i in v.size():
+   if props.has(i):continue
+   if v[i].distance_to(Vector3(.207,.673,.055))<.066:
+    Repair._set_weights(b,w,i,stride,hand);props[i]=true
+   elif v[i].distance_to(Vector3(-.207,.478,.076))<.048:
+    Repair._set_weights(b,w,i,stride,Repair._binding(node.skin,"hand_r"));props[i]=true
   _smooth_arms(v,indices,b,w,stride,node.skin,props)
   for i in v.size():
    var total=0.0
    for k in stride:total+=w[i*stride+k]
    for k in stride:w[i*stride+k]/=total
+  # The sculpt's string has no vertex at the nock. Replace only its faces
+  # with a two-segment string whose middle point follows the drawing hand.
+  var kept=PackedInt32Array()
+  for k in range(0,indices.size(),3):
+   if old_string.has(indices[k]) and old_string.has(indices[k+1]) and old_string.has(indices[k+2]):continue
+   kept.append_array(indices.slice(k,k+3))
+  report["string_indices_removed"]=indices.size()-kept.size()
+  a[Mesh.ARRAY_INDEX]=kept
   a[Mesh.ARRAY_BONES]=b;a[Mesh.ARRAY_WEIGHTS]=w
   dst.add_surface_from_arrays(src.surface_get_primitive_type(surface),a)
   dst.surface_set_material(surface,src.surface_get_material(surface));dst.surface_set_name(surface,src.surface_get_name(surface))
@@ -189,7 +207,7 @@ static func _smooth_arms(v:PackedVector3Array,indices:PackedInt32Array,b:PackedI
  var neighbors={};var values={};var bindings={};var movable={}
  for i in positions.values():
   var p=v[i]
-  if props.has(i) or p.y<.43 or p.y>.81 or absf(p.x)<.10:continue
+  if p.y<.43 or p.y>.81 or absf(p.x)<.10:continue
   var side="l" if p.x>0 else "r"
   var ids=[Repair._binding(skin,"body"),Repair._binding(skin,"arm" if side=="l" else "weapon"),Repair._binding(skin,"forearm_"+side),Repair._binding(skin,"hand_"+side)]
   var weights=PackedFloat32Array([0,0,0,0])
@@ -199,7 +217,7 @@ static func _smooth_arms(v:PackedVector3Array,indices:PackedInt32Array,b:PackedI
   var total=weights[0]+weights[1]+weights[2]+weights[3]
   if total<.99:continue
   values[i]=weights;bindings[i]=ids;neighbors[i]={}
-  var anchored=absf(p.x)<.135 or p.z<-.07 or p.y>.795
+  var anchored=props.has(i) or absf(p.x)<.135 or p.z<-.07 or p.y>.795
   var palm=(p.x<-.185 and p.y<.53 and p.z>.02) or (p.x>.20 and p.y>.64 and p.y<.72 and p.z>.035)
   if palm:values[i]=PackedFloat32Array([0,0,0,1]);anchored=true
   movable[i]=not anchored
