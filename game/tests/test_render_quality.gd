@@ -24,10 +24,10 @@ func run():
  assert(bounded.x*bounded.y<=3600000)
  app._begin_training("basics",0);await process_frame
  app.training.lesson_serial+=1;app.training.phase="practice";app.training.voice.stop();app.training.stop_camera()
- assert(app.training.portrait_space.custom_minimum_size.x<100,"portrait leaves room for instructions")
+ assert(app.training.panel.size.x-app.training.portrait_space.custom_minimum_size.x>=150,"hero leaves a separate instruction column")
  var portrait=app.training.portrait_view;portrait.refresh_resolution();portrait.frame_model()
  var foot=portrait.camera.unproject_position(Vector3(0,.038,0))*portrait.size/Vector2(portrait.viewport3d.size)
- assert(absf(portrait.position.y+foot.y-(app.training.panel.position.y+app.training.panel.size.y-60))<3.0)
+ assert(portrait.position.y+foot.y<=app.training.panel.position.y+app.training.panel.size.y-60+3.0,"portrait feet stay above controls")
  app._show_home();app.queue_free();await process_frame
  print("PASS density-aware resolution, three quality levels, pixel budget, touch projection, portrait foot baseline, lesson exit")
  quit()

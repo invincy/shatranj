@@ -771,6 +771,11 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 			active_tween.tween_method(_camera_blend.bind(camera.position,shot.position,camera.quaternion,shot.quaternion),0.0,1.0,.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		await active_tween.finished
 		if serial!=animation_serial: return
+		# Travel stays overhead in lessons. Frame the attack only after arrival,
+		# before the existing weapon/impact animation starts.
+		if is_instance_valid(training) and training.index<9 and training.phase in ["demo","practice"]:
+			await training.capture_shot(attacker,victim,record)
+			if serial!=animation_serial or not is_instance_valid(training) or training.phase=="leaving":return
 		if str(record.piece).to_lower()=="r" and stone_roles.has("haathi"):
 			attacker.rotation.y=atan2(direction.x,direction.z)
 			await _haathi_capture(attacker,victim,serial)

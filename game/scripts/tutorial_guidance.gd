@@ -23,13 +23,13 @@ func _process(_delta):
  var cue:Array=[]
  if t.index<9 and t.index!=7 and t.phase in ["demo","demo_reset","waiting_cue"]:
   cue=t.VisualCues.cue(t.index,t.narration_time())
- var state=[t.index,t.phase,t.pin_stage,t.selected,t.practice_target,t.app.busy,t.story.beat,t.story.hint,cue,t.index==8 and t.narration_time()>=5.07]
+ var state=[t.camera_stage,t.index,t.phase,t.pin_stage,t.selected,t.practice_target,t.app.busy,t.story.beat,t.story.hint,cue,t.index==8 and t.narration_time()>=5.07]
  if state==previous:return
  previous=state
  var routes:Array=[]
  var frames:Array=[]
  caption=""
- if t.phase!="leaving":
+ if t.phase!="leaving" and t.camera_stage not in ["introduction","capture"]:
   describe(routes,frames,cue)
  ink.render(routes,frames)
  queue_redraw()

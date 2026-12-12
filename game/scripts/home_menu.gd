@@ -13,6 +13,9 @@ var drift:=0.0
 var reduced_motion:=false
 var settings:Button
 var action_buttons:Array[Button]=[]
+var academy_groups:Dictionary={}
+var academy_headers:Dictionary={}
+var academy_open:="Basics"
 func _ready():
  layer=12
  if OS.has_feature("web"):reduced_motion=bool(JavaScriptBridge.eval("window.matchMedia('(prefers-reduced-motion: reduce)').matches"))
@@ -20,7 +23,7 @@ func _ready():
  veil=TextureRect.new();veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);root.add_child(veil)
  var gradient:=Gradient.new();gradient.set_color(0,Color(.02,.04,.045,.97));gradient.set_color(1,Color(.02,.04,.045,0));gradient.add_point(.42,Color(.02,.04,.045,.75))
  var texture:=GradientTexture2D.new();texture.gradient=gradient;texture.fill_from=Vector2.ZERO;texture.fill_to=Vector2(1,0);veil.texture=texture
- scroll=ScrollContainer.new();scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;root.add_child(scroll)
+ scroll=ScrollContainer.new();scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;scroll.follow_focus=true;scroll.scroll_deadzone=8;root.add_child(scroll)
  content=VBoxContainer.new();content.size_flags_horizontal=Control.SIZE_EXPAND_FILL;content.add_theme_constant_override("separation",18);scroll.add_child(content)
  settings=app._button("",app._home_settings);settings.icon=load("res://assets/ui/settings.svg");settings.tooltip_text="Settings";settings.custom_minimum_size=Vector2(44,44);settings.add_theme_constant_override("icon_max_width",20)
  for state in ["normal","hover","pressed"]:
@@ -35,12 +38,12 @@ func layout():
   if is_instance_valid(action_button) and screen!="home":action_button.custom_minimum_size.y=(76 if size.x<380 else 72) if screen=="home" else (110 if size.x<380 else 88)
  if is_instance_valid(settings):settings.position=Vector2(size.x-56,10)
  scroll.position=Vector2(24 if narrow else size.x*.055, size.y*.12 if narrow and screen=="home" else (size.y*.07 if narrow else size.y*.065))
- scroll.size=Vector2(size.x-48 if narrow else minf(490,size.x*.60),size.y*.88)
+ scroll.size=Vector2(size.x-48 if narrow else minf(490,size.x*.60),maxf(100,size.y-scroll.position.y-20))
  content.add_theme_constant_override("separation",10 if size.y<700 else 14)
  for title in titles:
   if is_instance_valid(title):title.add_theme_font_size_override("font_size",38 if narrow and screen=="home" else (30 if narrow else 40))
 func clear():
- titles.clear();action_buttons.clear();scroll.scroll_vertical=0
+ titles.clear();action_buttons.clear();academy_groups.clear();academy_headers.clear();scroll.scroll_vertical=0
  if is_instance_valid(hero):hero.hide()
  scroll.show();veil.show()
  for child in content.get_children():content.remove_child(child);child.queue_free()
@@ -116,23 +119,64 @@ func continue_learning():
 func confirm_new():
  var dialog:=ConfirmationDialog.new();dialog.dialog_text="Start a new match? Your current match will be replaced.";dialog.confirmed.connect(func():app._new_game();app._home_play());dialog.canceled.connect(dialog.queue_free);dialog.confirmed.connect(dialog.queue_free);add_child(dialog);dialog.popup_centered()
 func show_learn():
- screen="learn";clear();text("Royal Academy",38);text("Continue your journey, or choose any lesson.",17)
+ screen="learn";clear();text("Royal Academy",38)
+ text(str(app.academy.completed.size())+" of "+str(app.academy.lesson_count())+" lessons completed",14)
  var next:int=app.academy.next_lesson()
- var lessons=preload("res://scripts/chess_lessons.gd").LESSONS
- if app.academy.completed.size()<lessons.size():
-  action("Continue Learning" if not app.academy.completed.is_empty() else "Start Learning",lessons[next].title.split(" · ")[1],continue_learning,"learn",true)
- text("Your lessons · "+str(app.academy.completed.size())+"/"+str(lessons.size())+" completed",20)
- var subtitles=["Forward moves and diagonal captures","Straight lines and captures","Diagonals and captures","L-shaped jumps","Straight and diagonal moves","Safe squares and check","Move king and rook together","Why a pinned piece cannot move aside","Attack two targets at once","From check to your first checkmate"]
- for index in range(lessons.size()):
-  if index==0:text("Pieces and movement",18)
-  elif index==6:text("Special moves",18)
-  elif index==7:text("Tactics",18)
-  elif index==9:text("Winning the game",18)
-  var role=["p","r","b","n","q","k","k","r","n","q"][index]
-  var lesson_button=action(lessons[index].title.split(" · ")[1],("Completed · " if app.academy.completed.has(index) else "Learn · ")+subtitles[index],open_lesson.bind(index),"piece:"+role)
-  lesson_button.set_meta("lesson_index",index)
- text("Openings, strategy and endgames — coming later",15)
+ if app.academy.completed.size()<app.academy.lesson_count():
+  var resume=academy_row("Continue learning" if not app.academy.completed.is_empty() else "Start learning",continue_learning,"learn",content)
+  resume.tooltip_text=preload("res://scripts/chess_lessons.gd").LESSONS[next].title
+ academy_section("Basics","How pieces move",[0,1,2,3,4,5],"basics")
+ academy_section("Intermediate","Special moves, tactics and checkmate",[6,7,8,9],"tactics")
+ academy_section("Advanced","Strategy and endgames",[],"opening")
  button("Back",show_home)
+ layout()
+func academy_row(caption:String,callback:Callable,icon:String,parent:VBoxContainer)->Button:
+ var row=Button.new();row.text=caption;row.alignment=HORIZONTAL_ALIGNMENT_LEFT
+ row.custom_minimum_size.y=52;row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ row.mouse_filter=Control.MOUSE_FILTER_PASS;row.clip_text=true
+ row.icon=load("res://assets/icons/"+icon.trim_prefix("piece:")+".svg" if icon.begins_with("piece:") else "res://assets/ui/"+icon+".svg")
+ row.add_theme_constant_override("icon_max_width",22);row.add_theme_constant_override("h_separation",12)
+ row.add_theme_font_override("font",preload("res://scripts/bilingual_labels.gd").FONT)
+ row.add_theme_font_size_override("font_size",16)
+ for state in ["normal","hover","pressed","focus"]:
+  var style=StyleBoxFlat.new();style.bg_color=Color(1,1,1,.06) if state!="normal" else Color(0,0,0,0)
+  style.content_margin_left=10;style.content_margin_right=10;style.content_margin_top=6;style.content_margin_bottom=6
+  style.set_corner_radius_all(6);row.add_theme_stylebox_override(state,style)
+ row.add_theme_color_override("font_color",app.LIGHT);row.add_theme_color_override("font_hover_color",app.GOLD)
+ row.pressed.connect(callback);parent.add_child(row);return row
+func academy_section(title:String,subtitle:String,indices:Array,icon:String):
+ var group=VBoxContainer.new();group.add_theme_constant_override("separation",0);content.add_child(group)
+ var header=academy_row(title,func():toggle_academy(title),icon,group)
+ header.custom_minimum_size.y=64;header.text="";header.icon=null
+ header.set_meta("academy_section",title);header.set_meta("subtitle",subtitle)
+ var line=HBoxContainer.new();line.mouse_filter=Control.MOUSE_FILTER_IGNORE;line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ line.offset_left=10;line.offset_right=-10;line.offset_top=8;line.offset_bottom=-8;header.add_child(line)
+ var words=VBoxContainer.new();words.mouse_filter=Control.MOUSE_FILTER_IGNORE;words.size_flags_horizontal=Control.SIZE_EXPAND_FILL;line.add_child(words)
+ var name_label=app._label(title,20,app.LIGHT);name_label.mouse_filter=Control.MOUSE_FILTER_IGNORE;words.add_child(name_label)
+ var detail=app._label(subtitle+(" · Coming later" if indices.is_empty() else " · "+str(app.academy.count(indices))+"/"+str(indices.size())),12,Color("acbbb5"))
+ detail.clip_text=true;detail.mouse_filter=Control.MOUSE_FILTER_IGNORE;words.add_child(detail)
+ var arrow=app._label("−" if title==academy_open else "+",24,app.GOLD);arrow.mouse_filter=Control.MOUSE_FILTER_IGNORE;line.add_child(arrow)
+ var divider=HSeparator.new();divider.modulate.a=.2;group.add_child(divider)
+ var lessons_box=VBoxContainer.new();lessons_box.add_theme_constant_override("separation",0);group.add_child(lessons_box)
+ academy_groups[title]=lessons_box;academy_headers[title]=header;header.set_meta("arrow",arrow)
+ var lessons=preload("res://scripts/chess_lessons.gd").LESSONS
+ for index in indices:
+  var role=["p","r","b","n","q","k","k","r","n","q"][index]
+  var caption=lessons[index].title.split(" · ")[1]
+  var lesson_row=academy_row(caption+("  ✓" if app.academy.completed.has(index) else ""),open_lesson.bind(index),"piece:"+role,lessons_box)
+  lesson_row.set_meta("lesson_index",index);lesson_row.tooltip_text=caption
+ if indices.is_empty():
+  var message=app._label("New lessons are coming. Practise the current lessons in Basics and Intermediate.",14,app.LIGHT)
+  message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;message.mouse_filter=Control.MOUSE_FILTER_IGNORE;lessons_box.add_child(message)
+ lessons_box.visible=title==academy_open;header.set_meta("expanded",lessons_box.visible)
+func toggle_academy(title:String):
+ academy_open="" if academy_open==title else title
+ for key in academy_groups:
+  academy_groups[key].visible=key==academy_open
+  academy_headers[key].get_meta("arrow").text="−" if key==academy_open else "+"
+  academy_headers[key].set_meta("expanded",key==academy_open)
+ # Keep the section just opened reachable after a long Basics list collapses.
+ scroll.ensure_control_visible.call_deferred(academy_headers[title])
 func open_lesson(index:int):
  app._begin_training("basics" if index<7 else "tactics",index)
 func stage(title:String,subtitle:String,indices:Array,first:int):
