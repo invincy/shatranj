@@ -109,9 +109,10 @@ func run():
  var old_fen=t.safety.position.fen;t.advance();await frames()
  check(t.safety.round_number==1 and t.safety.score==0,"Retry resets independent score")
  for item in range(5):
+  if item==4:t.safety.hint(t)
   await solve()
   if item<4:t.advance();await frames()
- check(t.complete and t.safety.score==5 and app.academy.completed.has(15),"5/5 independent challenge passed")
+ check(t.complete and t.safety.score==4 and app.academy.completed.has(15),"Exactly 4/5 independent challenge passes")
  var reload=load("res://scripts/academy_progress.gd").new();reload.path=app.academy.path;reload.load_progress()
  check(reload.count([10,11,12,13,14,15])==6 and reload.xp()==150,"Completion survives reload, XP once per lesson")
  var previous_xp=app.academy.xp();app.academy.finish(15);check(app.academy.xp()==previous_xp,"Replay cannot duplicate XP")

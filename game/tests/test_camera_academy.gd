@@ -34,6 +34,7 @@ func run():
   # Native wheel input must reach the ScrollContainer through lesson buttons.
   if size.y<700:
    menu.scroll.scroll_vertical=0
+   await frames() # Flush layout before measuring the wheel input target.
    var wheel=InputEventMouseButton.new();wheel.button_index=MOUSE_BUTTON_WHEEL_DOWN;wheel.pressed=true;wheel.factor=5.0;wheel.position=menu.academy_headers.Basics.get_global_rect().get_center()
    root.push_input(wheel);await frames()
    check(menu.scroll.scroll_vertical>0,"Academy scrolls over lesson rows "+str(size))
