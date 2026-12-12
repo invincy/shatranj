@@ -1044,9 +1044,7 @@ func _clear_effects() -> void:
 
 func _opponent_king_yaw(piece:String,square:int)->float:
 	var king_square=game.board.find("k" if Rules.side(piece)=="w" else "K")
-	if king_square<0 or king_square==square:return PI if Rules.side(piece)=="w" else 0.0
-	var heading=_square_pos(king_square)-_square_pos(square)
-	return atan2(heading.x,heading.z)
+	return preload("res://scripts/piece_facing.gd").yaw(piece,square,king_square)
 
 func _turn_armies_to_kings(serial:int)->void:
 	if serial!=animation_serial:return
