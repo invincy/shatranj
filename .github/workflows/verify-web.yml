@@ -1,7 +1,7 @@
 name: Verify and build Shatranj Pages candidate
 on:
   push:
-    branches: [editable-godot, codex/stop-losing-pieces, codex/narration-1-1]
+    branches: [editable-godot, codex/stop-losing-pieces, codex/narration-1-1, codex/friends-direct-invites]
   workflow_dispatch:
 permissions:
   contents: write
@@ -10,7 +10,29 @@ concurrency:
   group: shatranj-web-candidate-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  online:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: online/functions/package-lock.json
+      - run: npm ci --prefix online/functions --ignore-scripts --no-audit --no-fund
+      - run: node --check webapp/friends-auth.js && node --check webapp/friends.js && node --check webapp/online.js && node --check online/functions/index.cjs
+      - run: npm --prefix online/functions test
+      - run: npm exec --prefix online/functions -- playwright install --with-deps chromium
+      - run: node online/functions/friends-browser.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: friend-lobby-review
+          path: ../friends-*.png
+          if-no-files-found: error
+      - run: npx --yes firebase-tools@13.24.1 emulators:exec --only firestore --project demo-shatranj-friends --config online/firebase.test.json "node online/functions/emulator-test.cjs"
   export:
+    needs: online
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

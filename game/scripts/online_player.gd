@@ -15,7 +15,7 @@ var room_button:Button
 var notice:=""
 func _ready():
  if OS.has_feature("web"):bridge=JavaScriptBridge.get_interface("shatranjOnline")
- room_button=app._button("Room",open_lobby);room_button.custom_minimum_size=Vector2(66,40);room_button.visible=false;app.game_ui.add_child(room_button)
+ room_button=app._button("Friends",open_lobby);room_button.custom_minimum_size=Vector2(82,40);room_button.visible=false;app.game_ui.add_child(room_button)
 func open_lobby():
  if bridge:bridge.open()
  else:app.hint_label.text="Private rooms are available in the browser game."
@@ -96,7 +96,7 @@ func _process(delta):
    "error":pending=false;notice=event.message
  if enabled:
   if not app.busy and not queued.is_empty():accept(queued)
-  room_button.position=Vector2(app.get_viewport().get_visible_rect().size.x-80,58 if not app.mobile_layout.compact else 7)
+  room_button.position=Vector2(app.get_viewport().get_visible_rect().size.x-96,58 if not app.mobile_layout.compact else 7)
   app.match_badge.text="PRIVATE MATCH"
-  app.mobile_layout.status.size.x=app.get_viewport().get_visible_rect().size.x-104
+  app.mobile_layout.status.size.x=app.get_viewport().get_visible_rect().size.x-120
   app.mobile_layout.status.text=status_text();app.status_label.text=status_text()
