@@ -7,8 +7,12 @@ uniform float surface_metallic = .0;
 void fragment() {
  vec4 paint=texture(source_map,UV)*source_tint;
  float green=max(0.0,paint.g-max(paint.r,paint.b*.94));
- float mask=smoothstep(.012,.085,green);
- vec3 royal=vec3(paint.r*.40+paint.b*.20,paint.g*.58,paint.g*1.48+paint.b*.22);
+ // Use relative chroma: dark/desaturated green cloth was falling below
+ // the old absolute threshold and staying olive under the camp lights.
+ float chroma=green/max(.025,max(paint.r,max(paint.g,paint.b)));
+ float mask=smoothstep(.025,.18,chroma);
+ float blue_value=paint.g+.14*sqrt(max(0.0,paint.g))*(1.0-paint.g);
+ vec3 royal=vec3(blue_value*.24,blue_value*.48,blue_value*1.55);
  ALBEDO=mix(paint.rgb,royal,mask);
  ROUGHNESS=surface_roughness;METALLIC=surface_metallic;
 }

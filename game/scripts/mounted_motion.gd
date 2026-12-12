@@ -74,7 +74,8 @@ static func target_info(victim: Node3D) -> Dictionary:
 static func lance_tip() -> Vector3:
 	return Vector3(.330470,2.430438,-.326639)
 
-const GRIP=Vector3(.254,1.25,-.082)
+# Actual shaft center at the sculpt's hand; the donor grip sat below it.
+const GRIP=Vector3(.242,1.51,-.240)
 const EXTENSION=.13
 
 static func lance_mesh(attacker: Node3D) -> MeshInstance3D:
@@ -103,6 +104,9 @@ static func capture_state(attacker: Node3D,victim: Node3D,direction: Vector3) ->
 		if victim_rig.bones.has("foot_"+suffix):
 			victim_feet[suffix]=victim_rig.skeleton.global_transform*victim_rig.rest["foot_"+suffix]
 	var lance=lance_mesh(attacker)
+	var attachment=lance.get_meta("attachment",null)
+	if is_instance_valid(attachment):attachment.align()
+	lance.set_meta("manual_capture",true)
 	return {"lance":lance,"carry":lance.transform,"rig":rig,"victim_rig":victim_rig,"direction":direction,"right":right_of(direction),
 		"victim_feet":victim_feet,
 		"target":target,"tip_local":tip_local,"tip_radius":tip_local.length(),"yaw_start":attacker.rotation.y,
@@ -188,4 +192,8 @@ static func capture_frame(t: float,attacker: Node3D,victim: Node3D,state: Dictio
 		var p=Rig.smooth((t-CONTACT)/(1-CONTACT))
 		defender_reaction(victim,state,p)
 		victim.set_meta("capture_reaction",p)
-	if t>=1: Rig.rest_pose(rig)
+	if t>=1:
+		Rig.rest_pose(rig)
+		lance.set_meta("manual_capture",false)
+		var attachment=lance.get_meta("attachment",null)
+		if is_instance_valid(attachment):attachment.align()

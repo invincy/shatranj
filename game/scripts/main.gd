@@ -202,7 +202,7 @@ func _start_intro() -> void:
 	if not await _intro_shot(serial,Vector3(3.8,2.8,.0),Vector3(2.5,.95,3.1),1.5,"The line holds","Armoured riders and spear soldiers stand ready.",65): return
 	for square in [59,60]:
 		if pieces.has(square): _animate(pieces[square],"victory",.9)
-	if not await _intro_shot(serial,Vector3(5.8,5.5,-.5),Vector3(0,.8,-2.9),1.4,"A worthy rival","Across the board, the Emerald army awaits.",82): return
+	if not await _intro_shot(serial,Vector3(5.8,5.5,-.5),Vector3(0,.8,-2.9),1.4,"A worthy rival","Across the board, the Royal Blue army awaits.",82): return
 	if not await _intro_shot(serial,board_camera,board_look,1.2,"The battlefield is yours","The pieces are ready. Your first move writes the story.",100): return
 	_end_intro()
 
@@ -616,10 +616,14 @@ func _piece(p: String, square: int) -> Node3D:
 		root.add_child(fallback)
 	# Frozen idle poses keep all 32 rigs cheap; active characters animate on demand.
 	if role in ["pyada","haathi"]:CourtRigRepair.apply(root,role)
+	if role!="rani":preload("res://scripts/court_skinning.gd").apply(root,role)
+	if role in ["pyada","raja","ghoda","oont","haathi"]:preload("res://scripts/court_arm_fit.gd").apply(root,role)
 	root.set_meta("piece",p)
 	if role=="rani":
 		preload("res://scripts/queen_rig_repair.gd").apply(root)
 		var arrow=preload("res://scripts/queen_arrow.gd").new();arrow.name="QueenArrow";root.add_child(arrow)
+	elif role=="oont":
+		var attachment=preload("res://scripts/court_lance.gd").new();attachment.name="LanceAttachment";root.add_child(attachment)
 	_freeze_piece(root)
 	return root
 
@@ -740,7 +744,7 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 		skip_button.visible=true
 		var archer=str(record.piece).to_lower()=="q"
 		var mounted=str(record.piece).to_lower() in ["n","b"]
-		var reach=1.12 if str(record.piece).to_lower()=="p" else (1.0 if str(record.piece).to_lower()=="r" else (.82 if str(record.piece).to_lower()=="k" else .90))
+		var reach=.60 if str(record.piece).to_lower()=="p" else (1.0 if str(record.piece).to_lower()=="r" else (.82 if str(record.piece).to_lower()=="k" else .90))
 		if str(record.piece).to_lower()=="r" and str(record.captured).to_lower() in ["r","n","b"]:reach=1.45
 		var staging=attacker.position if archer else destination-direction.normalized()*reach
 		if str(record.piece).to_lower()=="b": staging=MountedMotion.staging(attacker,victim,direction.normalized())
@@ -1156,7 +1160,7 @@ func _mount_portrait(role: String,black: bool=false) -> void:
 	if role in ["q","k"]: sub_label.text="Royal silk, gold embroidery and jewelled regalia."
 	if role=="k": sub_label.text="Mughal-inspired jewelled cap, plume and woven mantle." if black else "Wrapped turban, jewelled ornament and woven mantle."
 	elif role=="q": sub_label.text="Embroidered sash, fine jewellery and moving cloth panels."
-	selection_label.text="Saffron" if not black else "Emerald"
+	selection_label.text="Saffron" if not black else "Royal Blue"
 	hint_label.text="Try the encounter study to see this rider in action."
 	if role in ["q","k"]: hint_label.text="New game returns to the full army."
 
@@ -1208,7 +1212,7 @@ func _armour_study() -> void:
 	for square in [9,11,13,25,27,29]: pieces[square].rotation.y=-.35
 	camera.position=Vector3(2.4,4.4,8.8)
 	camera.look_at(Vector3(-.5,.8,1.5)); _update_court_visibility()
-	status_label.text="Saffron & Emerald"
+	status_label.text="Saffron & Royal Blue"
 	sub_label.text="Painted war armour · natural hide and fur."
 	selection_label.text="Two armies, clear colours"
 	hint_label.text="Choose a piece to inspect its legal moves."
@@ -1310,13 +1314,13 @@ func _update_ui() -> void:
 	if is_instance_valid(mobile_layout):mobile_layout.refresh()
 	var result=game.outcome()
 	ended=result!=""
-	var side_name="Saffron" if game.turn=="w" else "Emerald"
+	var side_name="Saffron" if game.turn=="w" else "Royal Blue"
 	turn_label.text=side_name.to_upper()+" TO MOVE"
 	status_label.text=side_name+" to move"
 	sub_label.text=("You: "+("Saffron / White" if computer.human_side=="w" else "Royal Blue / Black")+" · Stockfish Level "+str(computer.level)) if computer and computer.enabled and not is_instance_valid(training) else "A royal game. A living battlefield."
 	check_label.text="CHECK — protect your Raja" if game.in_check() else ""
 	if ended:
-		status_label.text=("Emerald" if game.turn=="w" else "Saffron")+" wins" if result=="checkmate" else "Draw"
+		status_label.text=("Royal Blue" if game.turn=="w" else "Saffron")+" wins" if result=="checkmate" else "Draw"
 		sub_label.text=result.replace("_"," ").capitalize()
 	selection_label.text="Choose your piece"
 	hint_label.text="Tap a piece, then a highlighted square."
@@ -1480,7 +1484,7 @@ func _build_ui() -> void:
 	study_box.add_child(_button("Oont portrait",_mount_portrait.bind("b")))
 	study_box.add_child(_button("Rani portrait",_mount_portrait.bind("q")))
 	study_box.add_child(_button("Raja portrait",_mount_portrait.bind("k")))
-	study_box.add_child(_button("Emerald Raja portrait",_mount_portrait.bind("k",true)))
+	study_box.add_child(_button("Royal Blue Raja portrait",_mount_portrait.bind("k",true)))
 	study_box.add_child(_button("Rani encounter",_royal_encounter.bind("q")))
 	study_box.add_child(_button("Raja encounter",_royal_encounter.bind("k")))
 	study_box.add_child(_button("Ghoda encounter",_encounter_study.bind("n")))

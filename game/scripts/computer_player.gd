@@ -43,7 +43,7 @@ func request_move():
 	if legal.is_empty():return
 	requested_fen=app.game.fen();thinking=true
 	app.status_label.text="Stockfish · Level "+str(level)+" is thinking…"
-	app.hint_label.text="You command "+("Saffron (White)" if human_side=="w" else "Emerald (Black)")
+	app.hint_label.text="You command "+("Saffron (White)" if human_side=="w" else "Royal Blue (Black)")
 	bridge.search(requested_fen,level,JSON.stringify(legal))
 
 func accept(value:Dictionary):
