@@ -581,7 +581,988 @@ func _light_court_meshes(node: Node,blue := false) -> void:
 				material.emission_enabled=false
 				material.albedo_color*=Color(.92,.92,.92,1.0)
 				if blue and original.albedo_texture:
-					var…14618 tokens truncated… in Blender. Rani face and upper hair adapted from the user-provided ChessPieces sculpt.\nOriginal hide, cloth, leather and metal surfaces.\nOriginal foley; animal calls: BigSoundBank, Wikimedia Commons and OpenGameArt (public domain / CC0). See AUDIO_CREDITS.txt.\nBuilt with Godot Engine, distributed under the MIT license.\nGodot copyright and license: https://godotengine.org/license/\n\nVersion 1.1 · Local two-player chess."
+					var painted=ShaderMaterial.new();painted.shader=preload("res://scripts/team_palette.gdshader")
+					painted.set_shader_parameter("source_map",original.albedo_texture);painted.set_shader_parameter("source_tint",material.albedo_color)
+					painted.set_shader_parameter("surface_roughness",original.roughness);painted.set_shader_parameter("surface_metallic",original.metallic)
+					court_materials[key]=painted
+				else:court_materials[key]=material
+			node.set_surface_override_material(surface,court_materials[key])
+	for child in node.get_children(): _light_court_meshes(child,blue)
+
+func _piece(p: String, square: int) -> Node3D:
+	var root:=Node3D.new(); world.add_child(root); root.position=_square_pos(square)
+	root.rotation.y=_opponent_king_yaw(p,square)
+	var role: String=ROLES[p.to_lower()]
+	if assets.has(role):
+		var team="green" if Rules.side(p)=="b" else "orange"
+		var variant: String=team+"_"+role
+		var model: Node3D=assets[variant].instantiate()
+		root.add_child(model)
+		_light_court_meshes(model,team=="green")
+		var scale_by_role={"pyada":1.20/1.76,"haathi":1.599/1.41,"oont":1.82/2.02,"ghoda":1.74/1.88,"rani":1.52/1.09,"raja":1.57/1.22}
+		model.scale=Vector3.ONE*float(scale_by_role[role])
+		# Measured sole/hoof footprint centers in the imported court meshes.
+		var footprints={"pyada":Vector3(-.098,0,-.038) if team=="orange" else Vector3(-.095,0,-.081),"haathi":Vector3(-.032,0,-.133),"ghoda":Vector3(-.135,0,.208),"oont":Vector3(-.076,0,.153),"raja":Vector3(-.001,0,-.043),"rani":Vector3(-.049,0,.018)}
+		var center:Vector3=footprints[role]
+		model.position=Vector3(-center.x*model.scale.x,.038+.0936,-center.z*model.scale.z)
+		var base_factor=1.24 if role=="haathi" else (1.10 if role in ["ghoda","oont"] else 1.0)
+		preload("res://scripts/board_presentation.gd").plinth(root,team=="green",base_factor)
+		root.set_meta("model_variant",variant)
+
+	else:
+		var fallback:=MeshInstance3D.new(); var mesh:=CylinderMesh.new()
+		mesh.top_radius=.17; mesh.bottom_radius=.28; mesh.height=.8; fallback.mesh=mesh
+		fallback.position.y=.4; fallback.material_override=_mat(JADE if Rules.side(p)=="b" else LIGHT)
+		root.add_child(fallback)
+	# Frozen idle poses keep all 32 rigs cheap; active characters animate on demand.
+	if role in ["pyada","haathi"]:CourtRigRepair.apply(root,role)
+	if role!="rani":preload("res://scripts/court_skinning.gd").apply(root,role)
+	if role in ["pyada","raja","ghoda","oont","haathi"]:preload("res://scripts/court_arm_fit.gd").apply(root,role)
+	root.set_meta("piece",p)
+	if role=="rani":
+		preload("res://scripts/queen_rig_repair.gd").apply(root)
+		var string=preload("res://scripts/queen_bowstring.gd").new();string.name="BowString";root.add_child(string)
+		var arrow=preload("res://scripts/queen_arrow.gd").new();arrow.name="QueenArrow";root.add_child(arrow)
+	elif role=="oont":
+		var attachment=preload("res://scripts/court_lance.gd").new();attachment.name="LanceAttachment";root.add_child(attachment)
+	_freeze_piece(root)
+	return root
+
+func _sync_pieces() -> void:
+	for node in pieces.values():
+		if is_instance_valid(node): node.queue_free()
+	pieces.clear()
+	for square in range(64):
+		if game.board[square]!="": pieces[square]=_piece(game.board[square],square)
+	_clear_markers()
+	if not last_move.is_empty():
+		_marker(last_move.from,Color("9c8e46"),false)
+		_marker(last_move.to,Color("9c8e46"),false)
+	if game.in_check():
+		var king=game.board.find("K" if game.turn=="w" else "k")
+		_marker(king,Color("df7959"),false)
+		for attacker_square in game.checking_squares():
+			_marker(attacker_square,GOLD,false)
+			_freeze_piece(pieces[attacker_square])
+			if str(game.board[attacker_square]).to_lower() in ["r","b","q"]:
+				var start=_square_pos(attacker_square)+Vector3(0,.035,0)
+				var end=_square_pos(king)+Vector3(0,.035,0)
+				var line=_box(world,Vector3(.035,.018,start.distance_to(end)),(start+end)*.5,_mat(Color("e6ae6a")))
+				line.rotation.y=atan2(end.x-start.x,end.z-start.z); markers.append(line)
+
+func _marker(square: int, color: Color, dot: bool) -> void:
+	if is_instance_valid(training) and training.phase!="leaving":return
+	var drawing=preload("res://scripts/board_presentation.gd")
+	var ink=drawing.MOVE if dot else (drawing.CAPTURE if color.r>color.g*1.6 else drawing.SELECTED)
+	markers.append(drawing.marker(world,_square_pos(square),ink,dot))
+
+func _clear_markers() -> void:
+	for node in markers:
+		if is_instance_valid(node): node.queue_free()
+	markers.clear()
+
+func _board_input(event: InputEvent) -> void:
+	if home_active:return
+	if event is InputEventMagnifyGesture:
+		_set_view(view_yaw,view_tilt,view_distance/maxf(event.factor,.1)); return
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_MIDDLE:
+		pan_dragging=event.pressed; return
+	if event is InputEventMouseMotion and (pan_dragging or (orbit_dragging and event.shift_pressed)):
+		var right=camera.global_basis.x; var forward=Vector3(right.z,0,-right.x)
+		board_look+=(-right*event.relative.x-forward*event.relative.y)*view_distance*.0015
+		board_look.x=clampf(board_look.x,-4,4); board_look.z=clampf(board_look.z,-4,4)
+		_set_view(view_yaw,view_tilt,view_distance); return
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT:
+		orbit_dragging=event.pressed; return
+	if event is InputEventMouseMotion and orbit_dragging:
+		_set_view(view_yaw-event.relative.x*.35,view_tilt+event.relative.y*.25,view_distance); return
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		_set_view(view_yaw,view_tilt,view_distance+(-.8 if event.button_index==MOUSE_BUTTON_WHEEL_UP else .8)); return
+	if busy or ended or intro_active: return
+	if computer and computer.opponents_turn():return
+	if online and online.blocked():return
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		var point=event.position*Vector2(viewport.size)/board_container.size
+		var origin=camera.project_ray_origin(point); var direction=camera.project_ray_normal(point)
+		var hit=Plane(Vector3.UP,.055).intersects_ray(origin,direction)
+		if hit==null: return
+		var file=int(floor(hit.x+4)); var rank=int(floor(4-hit.z))
+		if file<0 or file>7 or rank<0 or rank>7: _select(-1); return
+		var square=rank*8+file
+		if is_instance_valid(training):
+			training.tap(square);return
+		if selected>=0:
+			for m in game.legal_moves(selected):
+				if m.to==square:
+					if m.has("promotion"): _ask_promotion(selected,square)
+					else: _make_move(selected,square)
+					return
+		_select(square if Rules.side(game.board[square])==game.turn else -1)
+
+func _select(square: int) -> void:
+	if intro_active or (computer and computer.opponents_turn()): return
+	if online and online.blocked():return
+	selected=square; _clear_markers()
+	if is_instance_valid(mobile_layout):mobile_layout.refresh()
+	if square<0:
+		selection_label.text="Choose your piece"; hint_label.text="Tap a piece, then a highlighted square."; return
+	_marker(square,GOLD,false)
+	var moves=game.legal_moves(square)
+	for m in moves: _marker(m.to,Color("e58d6c") if m.captured!="" else JADE,m.captured=="")
+	selection_label.text=NAMES[str(game.board[square]).to_lower()]+"  ·  "+Rules.square_name(square).to_upper()
+	hint_label.text=str(moves.size())+" legal moves · "+{"r":"Elephant · straight lines","b":"Camel rider · diagonals","n":"Mounted warrior · L-shaped jumps","p":"Spear soldier · forward advance","q":"Royal archer · straight & diagonal","k":"Royal commander · one square"}[str(game.board[square]).to_lower()]
+
+func _make_move(a: int,b: int,promotion := "q") -> void:
+	if online and online.enabled and not online.applying:
+		online.submit(a,b,promotion);return
+	if busy or ended or intro_active: return
+	var record=game.play(a,b,promotion)
+	if record.is_empty(): return
+	busy=true; selected=-1; animation_serial+=1; var serial=animation_serial
+	skip_button.visible=cinematic
+	last_move=record; _clear_markers()
+	var capture=record.captured!=""; var mate=record.result=="checkmate"
+	var capture_cinematic=cinematic and capture and not is_instance_valid(training)
+	var name: String=NAMES[str(record.piece).to_lower()]
+	var text=Rules.square_name(a)+"–"+Rules.square_name(b)
+	if record.get("castle",false): text="O-O" if b>a else "O-O-O"
+	else:
+		text=name+"  "+Rules.square_name(a)+( " × " if capture else " · ")+Rules.square_name(b)
+		if record.has("promotion"): text+=" = "+NAMES[record.promotion]
+	text+="#" if mate else (" +" if record.check else "")
+	notation.append(text); _update_ui()
+	status_label.text=(name+" captures" if capture else ("Royal escort" if record.get("castle",false) else name+" advances"))
+	var attacker: Node3D=pieces[a]; var destination=_square_pos(b)
+	var animal_cue={"n":"horse_call","b":"camel_call","r":"elephant_call"}.get(str(record.piece).to_lower(),"")
+	if animal_cue!="":
+		if capture:
+			if str(record.piece).to_lower()!="r":sound.animal(str(record.piece),"attack")
+		else:sound.play(animal_cue)
+	_freeze_piece(attacker)
+	var direction=destination-attacker.position; direction.y=0
+	var victim: Node3D=pieces.get(record.get("capture_square",b)) if capture else null
+	if capture:
+		skip_button.visible=true
+		var archer=str(record.piece).to_lower()=="q"
+		var mounted=str(record.piece).to_lower() in ["n","b"]
+		var reach=.60 if str(record.piece).to_lower()=="p" else (1.0 if str(record.piece).to_lower()=="r" else (.82 if str(record.piece).to_lower()=="k" else .90))
+		if str(record.piece).to_lower()=="r" and str(record.captured).to_lower() in ["r","n","b"]:reach=1.45
+		var staging=attacker.position if archer else destination-direction.normalized()*reach
+		if str(record.piece).to_lower()=="b": staging=MountedMotion.staging(attacker,victim,direction.normalized())
+		if str(record.piece).to_lower()=="p": staging=InfantryCapture.staging(attacker,victim,direction.normalized())
+		if str(record.piece).to_lower()=="n":
+			var last_leg=Vector3(0,0,signf(direction.z)) if absf(direction.x)>absf(direction.z) else Vector3(signf(direction.x),0,0)
+			staging=destination-last_leg*.65
+			attacker.set_meta("knight_board_target",destination)
+		var strike_staging=staging
+		active_tween=_presentation_tween().set_parallel(true)
+		if not archer: _travel(active_tween,attacker,staging,_travel_time(attacker,staging,.50))
+		else:
+			var angle=wrapf(atan2(direction.x,direction.z)-attacker.rotation.y,-PI,PI)
+			active_tween.tween_property(attacker,"rotation:y",attacker.rotation.y+angle,.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		var defender_heading=staging-victim.position
+		var defender_yaw=victim.rotation.y+wrapf(atan2(defender_heading.x,defender_heading.z)-victim.rotation.y,-PI,PI)
+		active_tween.tween_property(victim,"rotation:y",defender_yaw,.40).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		var focus=(destination+staging)*.5+Vector3(0,.95,0)
+		var distance=maxf(1.0,staging.distance_to(destination)/2.0) if archer else 1.0
+		var profile=Vector3(-direction.z,0,direction.x).normalized()
+		var close=focus+(profile*4.5+Vector3(0,2.2,0)-direction.normalized()*.5)*distance
+		if str(record.piece).to_lower()=="b":
+			focus=(destination+strike_staging)*.5+Vector3(0,.95,0)
+			close=MountedMotion.encounter_camera(focus,destination-strike_staging)
+		if capture_cinematic:
+			var shot=CaptureCamera.shot(camera,strike_staging,destination,str(record.piece).to_lower(),str(record.captured).to_lower(),viewport.size)
+			active_tween.tween_method(_camera_blend.bind(camera.position,shot.position,camera.quaternion,shot.quaternion),0.0,1.0,.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		await active_tween.finished
+		if serial!=animation_serial: return
+		# Travel stays overhead in lessons. Frame the attack only after arrival,
+		# before the existing weapon/impact animation starts.
+		if is_instance_valid(training) and training.index<9 and training.phase in ["demo","practice"]:
+			await training.capture_shot(attacker,victim,record)
+			if serial!=animation_serial or not is_instance_valid(training) or training.phase=="leaving":return
+		if str(record.piece).to_lower()=="r" and stone_roles.has("haathi"):
+			attacker.rotation.y=atan2(direction.x,direction.z)
+			await _haathi_capture(attacker,victim,serial)
+			if serial!=animation_serial: return
+		elif mounted:
+			if str(record.piece).to_lower()=="b":
+				await _mounted_capture(attacker,victim,direction.normalized(),serial)
+				if serial!=animation_serial:return
+			else:
+				_animate(attacker,"attack")
+				await get_tree().create_timer(.45/_presentation_speed()).timeout
+				if serial!=animation_serial:return
+				_victim_hit(victim)
+				_blade_impact(_capture_target(victim))
+				await get_tree().create_timer(.35/_presentation_speed()).timeout
+				if serial!=animation_serial:return
+		elif str(record.piece).to_lower() in ["p","k"]:
+			await _infantry_capture(attacker,victim,direction.normalized(),serial)
+			if serial!=animation_serial:return
+		else:
+			# Queen: aim, draw, release, flight, impact, then advance.
+			attacker.set_meta("arrow_target",_capture_target(victim))
+			_animate(attacker,"attack")
+			sound.play("cloth")
+			await get_tree().create_timer(.80/_presentation_speed()).timeout
+			if serial!=animation_serial: return
+			var release=_bow_release_point(attacker)
+			_held_arrow(attacker,false)
+			sound.play("bow")
+			await _arrow(release,_capture_target(victim))
+			if serial!=animation_serial: return
+			_impact(_capture_target(victim),false)
+			_victim_hit(victim)
+			var reaction=InfantryCapture.state(attacker,victim,direction.normalized())
+			reaction.victim_rig.player.pause()
+			active_tween=_presentation_tween()
+			active_tween.tween_method(_defender_recoil.bind(victim,reaction),0.0,1.0,.65)
+			active_tween.tween_interval(.18)
+			await active_tween.finished
+			if serial!=animation_serial: return
+		if is_instance_valid(victim): victim.visible=false
+		if archer:attacker.set_meta("post_shot_advance",true)
+		active_tween=_presentation_tween(); _travel(active_tween,attacker,destination,_travel_time(attacker,destination,.4))
+		await active_tween.finished
+		if serial!=animation_serial: return
+	else:
+		active_tween=_presentation_tween().set_parallel(true)
+		var move_time=_travel_time(attacker,destination,.35)
+		# The king leads the escort; both pieces keep their planted gait.
+		if record.get("castle",false): move_time*=.8
+		_travel(active_tween,attacker,destination,move_time)
+		if record.get("castle",false):
+			var elephant: Node3D=pieces[record.rook_from]
+			var escort_target=_square_pos(record.rook_to)
+			_travel(active_tween,elephant,escort_target,_travel_time(elephant,escort_target,.65))
+		await active_tween.finished
+		if serial!=animation_serial: return
+	if mate:
+		sound.play("mate")
+		status_label.text=name+" delivers checkmate"
+		_freeze_piece(attacker)
+		var king_square=game.board.find("K" if game.turn=="w" else "k")
+		if pieces.has(king_square):
+			var king: Node3D=pieces[king_square]
+			var kneel=king.create_tween(); kneel.tween_property(king,"rotation:x",.5,.7)
+		await get_tree().create_timer(1.0).timeout
+		if serial!=animation_serial: return
+	elif record.check:
+		sound.play("check")
+		_freeze_piece(attacker)
+		active_tween=_presentation_tween();active_tween.tween_interval(.65)
+		await active_tween.finished
+		if serial!=animation_serial:return
+	if capture_cinematic:
+		active_tween=_presentation_tween()
+		active_tween.tween_method(_camera_blend.bind(camera.position,board_camera,camera.quaternion,_look_quat(board_camera,board_look)),0.0,1.0,.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		await active_tween.finished
+		if serial!=animation_serial: return
+	await _turn_armies_to_kings(serial)
+	if serial!=animation_serial:return
+	_finish_move()
+
+func _capture_target(victim: Node3D) -> Vector3:
+	var role=str(victim.get_meta("piece","")).to_lower()
+	return victim.position+Vector3.UP*float({"p":.95,"q":1.10,"k":1.14,"r":1.15,"n":1.23,"b":1.32}.get(role,.95))
+
+func _victim_hit(victim: Node3D) -> void:
+	if not is_instance_valid(victim) or victim.get_meta("hit_call_played",false):return
+	victim.set_meta("hit_call_played",true)
+	preload("res://scripts/hit_response.gd").apply(victim)
+	sound.animal(str(victim.get_meta("piece","")),"hurt")
+
+func _defender_recoil(p: float,victim: Node3D,state: Dictionary) -> void:
+	if is_instance_valid(victim):MountedMotion.defender_reaction(victim,state,p)
+
+func _infantry_capture_frame(t: float,attacker: Node3D,victim: Node3D,state: Dictionary,serial: int) -> void:
+	if serial!=animation_serial:return
+	InfantryCapture.frame(t,attacker,victim,state)
+	if t>=.25 and not state.get("whoosh_done",false):
+		state.whoosh_done=true;sound.play("cloth")
+	if state.impact and not state.get("impact_done",false):
+		state.impact_done=true
+		_victim_hit(victim)
+		if state.role=="k":_blade_impact(_weapon_contact(attacker,"k"))
+		else:_impact(_weapon_contact(attacker,"p"),false)
+
+func _infantry_capture(attacker: Node3D,victim: Node3D,direction: Vector3,serial: int) -> void:
+	# The spear's lateral socket needs an offset approach. Face the strike
+	# after arrival rather than retaining the direction of that approach.
+	var angle=wrapf(atan2(direction.x,direction.z)-attacker.rotation.y,-PI,PI)
+	if absf(angle)>.01:
+		active_tween=_presentation_tween();active_tween.tween_property(attacker,"rotation:y",attacker.rotation.y+angle,.20).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		await active_tween.finished
+		if serial!=animation_serial:return
+	var state=InfantryCapture.state(attacker,victim,direction)
+	attacker.set_meta("capture_state",state)
+	active_tween=_presentation_tween();active_tween.tween_method(_infantry_capture_frame.bind(attacker,victim,state,serial),0.0,1.0,1.65)
+	await active_tween.finished
+
+func _update_ambient_dust() -> void:
+	if ambient_dust:
+		ambient_dust.emitting=dust_enabled and theme_index==1
+		ambient_dust.visible=dust_enabled and theme_index==1
+
+func _set_dust_enabled(enabled: bool) -> void:
+	dust_enabled=enabled;_update_ambient_dust()
+	if not enabled:
+		for effect in get_tree().get_nodes_in_group("dust_bursts"):effect.queue_free()
+
+func _dust_burst(pos: Vector3,heavy: bool) -> void:
+	if not dust_enabled:return
+	var dust=DustEffects.emitter(true);world.add_child(dust)
+	dust.position=Vector3(pos.x,.1,pos.z);dust.add_to_group("capture_effects");dust.add_to_group("dust_bursts")
+	if heavy:dust.scale_amount_max=.48
+	get_tree().create_timer(1.1).timeout.connect(dust.queue_free)
+
+func _weapon_contact(node: Node3D,role: String) -> Vector3:
+	if role=="p":
+		var tip= CourtRigRepair.spear_tip(node)
+		if tip is Vector3:return tip
+	var rig=HaathiMotion.bind_rig(node)
+	var bone: int=rig.bones.hand_r
+	# Measured exported spear/royal blade endpoints; effects follow the weapon.
+	var local=Vector3(-.01,-.525,-.013) if role=="k" else rig.rest.hand_r.affine_inverse()*Vector3(.331,2.18,.188)
+	return rig.skeleton.to_global(rig.skeleton.get_bone_global_pose(bone)*local)
+
+func _look_quat(pos: Vector3,target: Vector3) -> Quaternion:
+	return Basis.looking_at(target-pos,Vector3.UP).get_rotation_quaternion()
+
+func _haathi_capture_frame(t: float,attacker: Node3D,victim: Node3D,state: Dictionary,serial: int) -> void:
+	if serial!=animation_serial: return
+	HaathiMotion.capture_frame(t,attacker,victim,state)
+	if state.impact and not state.get("impact_done",false):
+		state.impact_done=true
+		_victim_hit(victim)
+		_impact(victim.position,true)
+
+func _haathi_capture(attacker: Node3D,victim: Node3D,serial: int) -> void:
+	sound.animal("r","attack")
+	var infantry=str(victim.get_meta("piece","")).to_lower() in ["p","q"]
+	var player=_animation_player(victim)
+	if player: player.pause()
+	var state=HaathiMotion.capture_state(attacker,victim,infantry)
+	attacker.set_meta("capture_state",state)
+	active_tween=_presentation_tween()
+	active_tween.tween_method(_haathi_capture_frame.bind(attacker,victim,state,serial),0.0,1.0,1.8 if infantry else 1.1)
+	await active_tween.finished
+	if serial!=animation_serial: return
+	await get_tree().create_timer(.12).timeout
+	if serial!=animation_serial: return
+	victim.visible=false
+	HaathiMotion.rest_pose(state.rig)
+
+func _mounted_capture_frame(t: float,attacker: Node3D,victim: Node3D,state: Dictionary,serial: int) -> void:
+	if serial!=animation_serial: return
+	MountedMotion.capture_frame(t,attacker,victim,state)
+	if t>=.24 and not state.get("whoosh_done",false):
+		state.whoosh_done=true; sound.play("cloth")
+	if state.impact and not state.get("impact_done",false):
+		state.impact_done=true
+		_victim_hit(victim)
+		_blade_impact(state.contact_point)
+
+func _mounted_capture(attacker: Node3D,victim: Node3D,direction: Vector3,serial: int) -> void:
+	var state=MountedMotion.capture_state(attacker,victim,direction)
+	attacker.set_meta("capture_state",state)
+	active_tween=_presentation_tween()
+	active_tween.tween_method(_mounted_capture_frame.bind(attacker,victim,state,serial),0.0,1.0,MountedMotion.DURATION)
+	await active_tween.finished
+	if serial!=animation_serial: return
+	victim.visible=false
+
+func _camera_blend(t: float, start: Vector3, target: Vector3, start_q: Quaternion,target_q: Quaternion) -> void:
+	camera.position=start.lerp(target,t); camera.quaternion=start_q.slerp(target_q,t)
+	_update_court_visibility()
+
+func _update_court_visibility() -> void:
+	if not court or not camera: return
+	var direction=Vector3(camera.position.x,0,camera.position.z).normalized()
+	for boundary in court.get_children():
+		if boundary.has_meta("boundary_origin"):
+			var origin: Vector3=boundary.get_meta("boundary_origin")
+			boundary.visible=origin.normalized().dot(direction)<=.12
+
+func _arrow(a: Vector3,b: Vector3) -> void:
+	var arrow:=Node3D.new(); world.add_child(arrow)
+	arrow.name="RoyalProjectile"
+	arrow.add_to_group("capture_effects")
+	preload("res://scripts/queen_arrow.gd").build(arrow)
+	_arrow_frame(0.0,arrow,a,b)
+	var flight_time=.48 if _tutorial_demo() else .22
+	var flight=arrow.create_tween(); flight.tween_method(_arrow_frame.bind(arrow,a,b),0.0,1.0,flight_time)
+	await get_tree().create_timer(flight_time).timeout
+	if is_instance_valid(arrow): arrow.queue_free()
+
+func _arrow_frame(p: float, arrow: Node3D, start: Vector3, target: Vector3) -> void:
+	if not is_instance_valid(arrow):return
+	# Start with the held arrow's horizontal tangent; lower toward the chest
+	# along a smooth arc instead of cutting diagonally through the bow hand.
+	var forward=target-start;forward.y=0.0;forward=forward.normalized()
+	var first_tip=start+forward*.53
+	var delta=target-first_tip
+	var tip=first_tip+Vector3(delta.x*p,delta.y*p*p,delta.z*p)
+	var tangent=Vector3(delta.x,2.0*delta.y*p,delta.z).normalized()
+	if tangent.is_zero_approx():tangent=forward
+	arrow.global_position=tip-tangent*.53
+	arrow.global_basis=Basis(Quaternion(Vector3.UP,tangent))
+
+func _blade_impact(pos: Vector3) -> void:
+	sound.play("blade");_dust_burst(pos,false)
+	# Brief flecks at the actual blade contact, with no floating ground ripple.
+	for i in range(5):
+		var spark:=MeshInstance3D.new(); var mesh:=SphereMesh.new()
+		mesh.radius=.009; mesh.height=.018; mesh.radial_segments=6; mesh.rings=3
+		spark.mesh=mesh; spark.material_override=_mat(Color("c5b390"),.6)
+		spark.position=pos; world.add_child(spark); spark.add_to_group("capture_effects")
+		var angle=TAU*i/5.0
+		var flight=spark.create_tween().set_parallel(true)
+		flight.tween_property(spark,"position",pos+Vector3(cos(angle)*.12,.06-i*.025,sin(angle)*.12),.22)
+		flight.tween_property(spark,"scale",Vector3.ZERO,.22)
+		flight.chain().tween_callback(spark.queue_free)
+
+func _impact(pos: Vector3,heavy: bool) -> void:
+	sound.play("heavy" if heavy else "hit")
+	_dust_burst(pos,heavy)
+
+func _clear_effects() -> void:
+	if sound: sound.stop_all()
+	for effect in get_tree().get_nodes_in_group("capture_effects"): effect.queue_free()
+
+func _opponent_king_yaw(piece:String,square:int)->float:
+	var king_square=game.board.find("k" if Rules.side(piece)=="w" else "K")
+	if king_square<0 or king_square==square:return PI if Rules.side(piece)=="w" else 0.0
+	var heading=_square_pos(king_square)-_square_pos(square)
+	return atan2(heading.x,heading.z)
+
+func _turn_armies_to_kings(serial:int)->void:
+	if serial!=animation_serial:return
+	active_tween=create_tween().set_parallel(true)
+	active_tween.tween_interval(.55)
+	for old_square in pieces:
+		var node:Node3D=pieces[old_square]
+		if not is_instance_valid(node) or not node.visible:continue
+		var square:int=old_square
+		if old_square==last_move.from:square=last_move.to
+		elif last_move.get("castle",false) and old_square==last_move.rook_from:square=last_move.rook_to
+		var piece:String=str(node.get_meta("piece"))
+		if game.board[square]!=piece and old_square!=last_move.from:continue
+		_freeze_piece(node)
+		var target=_opponent_king_yaw(piece,square)
+		active_tween.tween_property(node,"rotation:y",node.rotation.y+wrapf(target-node.rotation.y,-PI,PI),.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await active_tween.finished
+
+func _finish_move() -> void:
+	facing_by_square.clear()
+	busy=false; skip_button.visible=false
+	if not is_instance_valid(training) or training.phase!="demo":
+		camera.position=board_camera; camera.look_at(board_look)
+	_update_court_visibility()
+	_sync_pieces(); _update_ui()
+	if is_instance_valid(training):training.move_finished()
+	if game.outcome()=="checkmate" and not last_move.is_empty():
+		_freeze_piece(pieces[last_move.to])
+		var king=game.board.find("K" if game.turn=="w" else "k")
+		if pieces.has(king): pieces[king].rotation.x=.4
+
+func _skip() -> void:
+	if not busy: return
+	animation_serial+=1
+	if active_tween and active_tween.is_running(): active_tween.kill()
+	_clear_effects()
+	_finish_move()
+
+func _new_game(demo := false) -> void:
+	if online and online.enabled:return
+	if computer:
+		computer.cancel()
+		if demo:computer.enabled=false
+	_end_intro()
+	animation_serial+=1
+	if active_tween and active_tween.is_running(): active_tween.kill()
+	_clear_effects()
+	game=Rules.new("4k3/7p/8/8/8/8/P2R2p1/K7 w - - 0 1" if demo else "")
+	busy=false; ended=false; selected=-1; notation=[]; last_move={}
+	facing_by_square.clear()
+	promotion_panel.visible=false; skip_button.visible=false
+	camera.position=board_camera; camera.look_at(board_look)
+	_update_court_visibility()
+	_sync_pieces(); _update_ui()
+	if demo:
+		pieces[11].rotation.y=PI/2; pieces[14].rotation.y=-PI/2
+		_select(11); sub_label.text="Capture study · select Haathi on d2, then Pyada on g2"
+		camera.position=Vector3(1.0,3.4,8.2); camera.look_at(Vector3(1,.95,2.5))
+		_update_court_visibility()
+
+func _undo() -> void:
+	if online and online.enabled:
+		online.notice="Undo is unavailable in private matches.";return
+	if computer:computer.cancel()
+	_end_intro()
+	_clear_effects()
+	if busy: _skip()
+	if game.undo():
+		if computer and computer.enabled and game.turn!=computer.human_side and not game.history.is_empty():
+			game.undo()
+			if not notation.is_empty():notation.pop_back()
+		facing_by_square.clear()
+		if not notation.is_empty(): notation.pop_back()
+		ended=false; last_move={}; selected=-1; promotion_panel.visible=false
+		_sync_pieces(); _update_ui()
+
+func _walk_study() -> void:
+	_new_game(true)
+	game=Rules.new("4k3/7p/8/8/8/8/P2R4/K7 w - - 0 1")
+	_sync_pieces(); _update_ui()
+	pieces[11].rotation.y=PI
+	# A normal legal rook move, shown from a low profile view for foot contact.
+	camera.position=Vector3(1,2.3,7.0); camera.look_at(Vector3(1,.75,2.5))
+	_update_court_visibility()
+	_make_move(11,14)
+
+func _royal_walk_study(role: String) -> void:
+	_new_game(true)
+	game=Rules.new("7k/8/8/8/8/8/3Q4/K7 w - - 0 1" if role=="q" else "7k/7p/8/8/8/8/3K4/8 w - - 0 1")
+	_sync_pieces();_update_ui()
+	var target=38 if role=="q" else 20
+	var focus=(_square_pos(11)+_square_pos(target))*.5+Vector3(0,.6,0)
+	camera.position=focus+Vector3(3.5,2.0,4.8);camera.look_at(focus);_update_court_visibility()
+	_make_move(11,target)
+	sub_label.text=NAMES[role]+" footwork · alternating support, knee lift and settled arrival."
+
+func _pyada_study() -> void:
+	_new_game(true)
+	game=Rules.new("7k/8/8/8/8/4p3/3P4/K7 w - - 0 1")
+	_sync_pieces(); _update_ui()
+	pieces[20].rotation.y=-PI/4
+	camera.position=Vector3(2.5,2.0,5.2); camera.look_at(Vector3(0,.7,2.0))
+	_update_court_visibility()
+	_select(11)
+	sub_label.text="Infantry study · move d2 to d3, or capture on e3."
+
+func _pyada_portrait() -> void:
+	_new_game(true)
+	game=Rules.new("7k/8/8/8/8/8/3P4/K7 w - - 0 1")
+	_sync_pieces(); _update_ui()
+	pieces[11].rotation.y=-.12
+	camera.position=Vector3(-.20,1.43,3.70)
+	camera.look_at(Vector3(-.5,1.13,2.5)); _update_court_visibility()
+	status_label.text="The spear soldier"
+	sub_label.text="A closer look at the Pyada."
+	selection_label.text="Face and fabric"
+	hint_label.text="New game returns to the full army."
+
+func _mounted_study() -> void:
+	_new_game(true)
+	game=Rules.new("7k/8/8/8/8/8/1R1N1B2/K7 w - - 0 1")
+	_sync_pieces(); _update_ui()
+	for square in [9,11,13]: pieces[square].rotation.y=-.18
+	camera.position=Vector3(1.1,2.7,8.2)
+	camera.look_at(Vector3(-.5,.95,2.5)); _update_court_visibility()
+	status_label.text="The royal mounts"
+	sub_label.text="Haathi, Ghoda and Oont · choose a piece to move."
+	selection_label.text="Hide, cloth and steel"
+	hint_label.text="New game returns to the full army."
+
+func _mount_portrait(role: String,black: bool=false) -> void:
+	_new_game(true)
+	var piece=role if black else role.to_upper()
+	var far_rank="8" if role=="k" and black else "7k"
+	var near_rank="8" if role=="k" and not black else "K7"
+	game=Rules.new(far_rank+"/8/8/8/8/8/3"+piece+"4/"+near_rank+" w - - 0 1")
+	_sync_pieces(); _update_ui(); _clear_markers()
+	pieces[11].rotation.y=-.30
+	var focus=_square_pos(11)+Vector3(0,.86,0)
+	camera.position=focus+Vector3(1.55,.40,2.55); camera.look_at(focus); _update_court_visibility()
+	status_label.text="The royal "+NAMES[role]
+	sub_label.text="Sculpted anatomy, fitted steel and layered riding armour."
+	if role in ["q","k"]: sub_label.text="Royal silk, gold embroidery and jewelled regalia."
+	if role=="k": sub_label.text="Mughal-inspired jewelled cap, plume and woven mantle." if black else "Wrapped turban, jewelled ornament and woven mantle."
+	elif role=="q": sub_label.text="Embroidered sash, fine jewellery and moving cloth panels."
+	selection_label.text="Saffron" if not black else "Royal Blue"
+	hint_label.text="Try the encounter study to see this rider in action."
+	if role in ["q","k"]: hint_label.text="New game returns to the full army."
+
+func _encounter_study(role: String) -> void:
+	_new_game(true)
+	var horse=role=="n"
+	game=Rules.new("7k/8/8/8/4p3/8/3N4/K7 w - - 0 1" if horse else "7k/8/8/2p5/8/8/5B2/K7 w - - 0 1")
+	_sync_pieces(); _update_ui()
+	_select(11 if horse else 13)
+	status_label.text="Ghoda encounter" if horse else "Oont encounter"
+	sub_label.text="Capture the Pyada on e4." if horse else "Capture the Pyada on c5."
+	hint_label.text="Cinematic mode shows the rider's approach, strike and recovery."
+
+func _haathi_portrait() -> void:
+	_new_game(true)
+	game=Rules.new("7k/8/8/8/8/8/3R4/K7 w - - 0 1")
+	_sync_pieces(); _update_ui()
+	pieces[11].rotation.y=-.28
+	var focus=_square_pos(11)+Vector3(0,1.08,0)
+	camera.position=focus+Vector3(1.25,.30,2.75)
+	camera.look_at(focus); _update_court_visibility()
+	status_label.text="The royal Haathi"
+	sub_label.text="Living hide, grounded limbs and ceremonial armour."
+	selection_label.text="The elephant portrait"
+	hint_label.text="Choose Haathi to move, or New game for the full army."
+
+func _royal_encounter(role: String) -> void:
+	_new_game(true)
+	game=Rules.new("7k/8/8/8/3p4/8/3Q4/K7 w - - 0 1" if role=="q" else "7k/8/8/8/8/3p4/3K4/8 w - - 0 1")
+	_sync_pieces(); _update_ui(); _select(11)
+	status_label.text=NAMES[role]+" encounter"
+	sub_label.text="Capture the Pyada on d4." if role=="q" else "Capture the Pyada on d3."
+	hint_label.text="Cinematic mode shows the bow draw and release." if role=="q" else "Cinematic mode shows the guard, strike and recovery."
+	var focus=(_square_pos(11)+_square_pos(27 if role=="q" else 19))*.5+Vector3(0,.8,0)
+	camera.position=focus+Vector3(3.5,2.3,4.0); camera.look_at(focus); _update_court_visibility()
+
+func _haathi_face() -> void:
+	_haathi_portrait()
+	var focus=_square_pos(11)+Vector3(0,1.23,0)
+	camera.position=focus+Vector3(.55,.10,1.75)
+	camera.look_at(focus); _update_court_visibility()
+	selection_label.text="The warrior's gaze"
+	sub_label.text="A closer look at the sculpted brow and eyes."
+
+func _armour_study() -> void:
+	_new_game(true)
+	game=Rules.new("7k/8/8/8/1r1n1b2/8/1R1N1B2/K7 w - - 0 1")
+	_sync_pieces(); _update_ui()
+	for square in [9,11,13,25,27,29]: pieces[square].rotation.y=-.35
+	camera.position=Vector3(2.4,4.4,8.8)
+	camera.look_at(Vector3(-.5,.8,1.5)); _update_court_visibility()
+	status_label.text="Saffron & Royal Blue"
+	sub_label.text="Painted war armour · natural hide and fur."
+	selection_label.text="Two armies, clear colours"
+	hint_label.text="Choose a piece to inspect its legal moves."
+
+func _flip() -> void:
+	if busy: return
+	flipped=not flipped
+	_set_view(wrapf(view_yaw+180.0,-180.0,180.0),view_tilt,view_distance)
+
+func _set_view(yaw: float,tilt: float,distance: float) -> void:
+	view_yaw=wrapf(yaw,-180.0,180.0)
+	view_tilt=clampf(tilt,15.0,88.0)
+	view_distance=clampf(distance,2.8,26.0)
+	var y=deg_to_rad(view_yaw); var elevation=deg_to_rad(view_tilt)
+	board_camera=board_look+Vector3(sin(y)*cos(elevation),sin(elevation),cos(y)*cos(elevation))*view_distance
+	if rotate_slider: rotate_slider.set_value_no_signal(view_yaw)
+	if tilt_slider: tilt_slider.set_value_no_signal(view_tilt)
+	if zoom_slider: zoom_slider.set_value_no_signal(view_distance)
+	# Changing a view during a capture finishes that presentation first.
+	# The already-committed move is preserved and the new viewpoint wins.
+	if intro_active: _end_intro()
+	if busy: _skip()
+	camera.position=board_camera; camera.look_at(board_look)
+	_update_court_visibility()
+
+func _view_preset(preset: String) -> void:
+	board_look=Vector3(0,.1,0)
+	match preset:
+		"front":
+			board_look=Vector3(0,.65,0)
+			_set_view(180.0 if flipped else 0.0,54.0 if is_instance_valid(mobile_layout) and mobile_layout.compact else 36.0,12.4 if is_instance_valid(mobile_layout) and mobile_layout.compact else 14.0)
+		"angled": _set_view(-146.0 if flipped else 34.0,40.0,17.5)
+		"top": _set_view(180.0 if flipped else 0.0,88.0,16.0)
+
+func _focus_selected() -> void:
+	if selected<0:
+		hint_label.text="Select a piece, then Focus selected. Scroll or use Distance to zoom."
+		return
+	board_look=_square_pos(selected)+Vector3(0,.8,0)
+	_set_view(view_yaw,22,4.2)
+
+func _change_theme(index: int) -> void:
+	theme_index=index
+	if theme_selector: theme_selector.select(index)
+	court.visible=index==0; battlefield.visible=index==1
+	var colors=["536376","27313f"] if index==0 else ["8e856e","263b33"]
+	var mats=[_stone(Color(colors[0])),_stone(Color(colors[1]))]
+	for square in range(64):
+		tiles[square].material_override=mats[0 if (square%8+square/8)%2==1 else 1]
+	var frame_colors=["100f18","bb8a43","241b24","d8ad64"] if index==0 else ["202b25","746044","303c30","9c885b"]
+	for frame in board_frame:frame.layers=5
+	for i in range(board_frame.size()): board_frame[i].material_override=_mat(Color(frame_colors[i]),.15) if index==0 else _stone(Color(frame_colors[i]))
+	scene_environment.background_mode=Environment.BG_COLOR
+	scene_environment.background_color=Color("080d17") if index==0 else Color("0c1720")
+	scene_environment.fog_density=.009 if index==0 else .006
+	scene_environment.fog_light_color=Color("29252a") if index==0 else Color("172a31")
+	scene_environment.ambient_light_energy=.46 if index==0 else .18
+	scene_environment.ambient_light_color=Color("b9c5d1") if index==0 else Color("829daf")
+	var sunlight:=world.get_node("BattleSun") as DirectionalLight3D
+	sunlight.rotation_degrees=Vector3(-52,-28,0) if index==0 else Vector3(-34,-38,0)
+	sunlight.light_color=Color("fff1dc") if index==0 else Color("a8c4df")
+	sunlight.light_energy=.75 if index==0 else .24
+	sunlight.shadow_opacity=.55 if index==0 else .42
+	sunlight.shadow_enabled=index==0
+	world.get_node("BoardKey").visible=index==1
+	world.get_node("PieceFill").light_energy=.32 if index==0 else .55
+	var sky_material=scene_environment.sky.sky_material as ProceduralSkyMaterial
+	sky_material.sky_top_color=Color("63798c") if index==0 else Color("162937")
+	sky_material.sky_horizon_color=Color("d5c5aa") if index==0 else Color("596c75")
+	sky_material.ground_horizon_color=Color("8b7864") if index==0 else Color("28392f")
+	_update_ambient_dust()
+
+func _view_slider(parent: VBoxContainer,title: String,minimum: float,maximum: float,value: float,callback: Callable) -> HSlider:
+	var row:=HBoxContainer.new(); parent.add_child(row)
+	var text=_label(title,14,MUTED); text.custom_minimum_size.x=60; row.add_child(text)
+	var slider:=HSlider.new(); slider.min_value=minimum; slider.max_value=maximum; slider.step=.5
+	slider.scrollable=false # Scrolling the study menu must not alter the camera sliders.
+	slider.value=value; slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	slider.custom_minimum_size=Vector2(0,30); row.add_child(slider)
+	slider.value_changed.connect(callback); return slider
+
+func _ask_promotion(a: int,b: int) -> void:
+	promotion_panel.visible=true
+	for child in promotion_panel.get_children(): child.queue_free()
+	var box:=VBoxContainer.new(); box.add_theme_constant_override("separation",12); promotion_panel.add_child(box)
+	box.add_child(_label("Choose your promotion",22,LIGHT))
+	for type in ["q","r","b","n"]:
+		var btn=_button(NAMES[type],func(): promotion_panel.visible=false; _make_move(a,b,type))
+		box.add_child(btn)
+	box.add_child(_button("Cancel",func(): promotion_panel.visible=false))
+
+func _claim_draw() -> void:
+	if online and online.enabled:
+		online.command("claim");return
+	if not busy and game.claimable_draw()!="":
+		ended=true; status_label.text="Draw agreed by rule"; sub_label.text=game.claimable_draw().replace("_"," ").capitalize()
+
+func _update_ui() -> void:
+	if is_instance_valid(mobile_layout):mobile_layout.refresh()
+	var result=game.outcome()
+	ended=result!=""
+	var side_name="Saffron" if game.turn=="w" else "Royal Blue"
+	turn_label.text=side_name.to_upper()+" TO MOVE"
+	status_label.text=side_name+" to move"
+	sub_label.text=("You: "+("Saffron / White" if computer.human_side=="w" else "Royal Blue / Black")+" · Stockfish Level "+str(computer.level)) if computer and computer.enabled and not is_instance_valid(training) else "A royal game. A living battlefield."
+	check_label.text="CHECK — protect your Raja" if game.in_check() else ""
+	if ended:
+		status_label.text=("Royal Blue" if game.turn=="w" else "Saffron")+" wins" if result=="checkmate" else "Draw"
+		sub_label.text=result.replace("_"," ").capitalize()
+	selection_label.text="Choose your piece"
+	hint_label.text="Tap a piece, then a highlighted square."
+	move_list.clear()
+	if notation.is_empty(): move_list.append_text("[color=#94aaa9]Your story begins with the first move.[/color]")
+	for i in range(notation.size()):
+		move_list.append_text("[color=#879e9c]"+str(i/2+1)+(". " if i%2==0 else "… ")+"[/color] "+notation[i]+"\n\n")
+	var captures: Array[String]=[]
+	for record in game.history:
+		if record.captured!="": captures.append(NAMES[str(record.captured).to_lower()])
+	capture_label.text=" · ".join(captures) if not captures.is_empty() else "No pieces captured"
+
+func _label(text: String,size: int,color: Color) -> Label:
+	var label:=Label.new(); label.text=text; label.add_theme_font_size_override("font_size",size)
+	label.add_theme_color_override("font_color",color); label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	return label
+
+func _style(bg: Color,border: Color,radius := 6) -> StyleBoxFlat:
+	var s:=StyleBoxFlat.new(); s.bg_color=bg; s.border_color=border
+	s.set_border_width_all(1); s.set_corner_radius_all(radius)
+	s.content_margin_left=18; s.content_margin_right=18; s.content_margin_top=12; s.content_margin_bottom=12
+	return s
+
+func _button(text: String,callback: Callable) -> Button:
+	var b:=Button.new(); b.text=text; b.custom_minimum_size=Vector2(0,46)
+	b.add_theme_font_size_override("font_size",16)
+	b.add_theme_color_override("font_color",LIGHT)
+	b.add_theme_stylebox_override("normal",_style(Color("162b2d"),Color("34504e")))
+	b.add_theme_stylebox_override("hover",_style(Color("264641"),GOLD))
+	b.add_theme_stylebox_override("pressed",_style(Color("315d53"),GOLD))
+	b.pressed.connect(callback); return b
+
+func _sidebar_page(title: String) -> VBoxContainer:
+	var scroll=ScrollContainer.new(); scroll.name=title
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; sidebar_tabs.add_child(scroll)
+	var content=VBoxContainer.new(); content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation",12); scroll.add_child(content)
+	return content
+
+func _set_developer_mode(enabled: bool) -> void:
+	developer_mode=enabled
+	if not enabled and sidebar_tabs.current_tab==2: sidebar_tabs.current_tab=0
+	sidebar_tabs.set_tab_hidden(2,not enabled)
+	mode_selector.select(1 if enabled else 0)
+
+func _build_ui() -> void:
+	var layer:=CanvasLayer.new(); add_child(layer)
+	var ui:=Control.new();game_ui=ui; ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.mouse_filter=Control.MOUSE_FILTER_IGNORE; layer.add_child(ui)
+	var top:=MarginContainer.new();ui_top=top; top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	top.offset_bottom=94; top.add_theme_constant_override("margin_left",34); top.add_theme_constant_override("margin_right",32)
+	top.add_theme_constant_override("margin_top",20); ui.add_child(top)
+	var row:=HBoxContainer.new(); top.add_child(row)
+	var titlebox:=VBoxContainer.new(); titlebox.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(titlebox)
+	var title=_label("SHATRANJ",36,GOLD)
+	var serif:=SystemFont.new(); serif.font_names=PackedStringArray(["Georgia","Noto Serif"])
+	title.add_theme_font_override("font",serif); titlebox.add_child(title)
+	titlebox.add_child(_label("T H E   R O Y A L   B A T T L E F I E L D",13,MUTED))
+	var badge:=VBoxContainer.new(); row.add_child(badge)
+	match_badge=_label("CHESS",14,LIGHT);badge.add_child(match_badge)
+	piece_badges=preload("res://scripts/piece_badges.gd").new(); piece_badges.game_view=self
+	piece_badges.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	ui.add_child(piece_badges); piece_badges.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	piece_badges.anchor_right=.76; piece_badges.anchor_top=.09; piece_badges.anchor_bottom=.96
+
+	var side:=PanelContainer.new();ui_side=side; side.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	side.anchor_left=.755; side.offset_left=0; side.offset_right=-26; side.offset_top=108; side.offset_bottom=-42
+	side.add_theme_stylebox_override("panel",_style(Color("102326"),Color("2b4645"),12)); ui.add_child(side)
+	var shell:=VBoxContainer.new(); side.add_child(shell)
+	mode_selector=OptionButton.new(); mode_selector.add_item("Player mode"); mode_selector.add_item("Developer mode")
+	mode_selector.custom_minimum_size.y=42; mode_selector.add_theme_font_size_override("font_size",16)
+	mode_selector.item_selected.connect(func(index): _set_developer_mode(index==1)); shell.add_child(mode_selector)
+	sidebar_tabs=TabContainer.new(); sidebar_tabs.size_flags_vertical=Control.SIZE_EXPAND_FILL; shell.add_child(sidebar_tabs)
+	sidebar_tabs.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	sidebar_tabs.add_theme_font_size_override("font_size",14)
+	for state in ["tab_selected","tab_unselected","tab_hovered"]:
+		var tab_style=StyleBoxFlat.new(); tab_style.bg_color=Color("29453f") if state=="tab_selected" else Color("142b2c")
+		tab_style.content_margin_left=8;tab_style.content_margin_right=8;tab_style.content_margin_top=10;tab_style.content_margin_bottom=10
+		tab_style.set_corner_radius_all(5); sidebar_tabs.add_theme_stylebox_override(state,tab_style)
+	sidebar_tabs.add_theme_color_override("font_selected_color",GOLD)
+	var box=_sidebar_page("Match")
+	var view_box=_sidebar_page("View")
+	var study_box=_sidebar_page("Studies")
+	var learn_box=_sidebar_page("Learn")
+	learn_box.add_child(_button("Learn Chess",_show_academy))
+	learn_box.add_child(_button("Browse tactics lessons",_show_academy))
+	study_box.add_child(_label("DEVELOPER STUDIES",14,GOLD))
+	var study_note=_label("Study buttons reset the board to a test position.",15,MUTED)
+	study_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; study_box.add_child(study_note)
+	view_box.add_child(HSeparator.new()); view_box.add_child(_label("BOARD VIEW",14,GOLD))
+	var camera_help=_label("Scroll / Distance: zoom. Middle-drag: pan. Front: reset view.",14,MUTED); camera_help.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; view_box.add_child(camera_help)
+	var views:=HBoxContainer.new(); view_box.add_child(views)
+	for preset in ["front","angled","top"]:
+		var btn=_button("Overhead" if preset=="top" else str(preset).capitalize(),_view_preset.bind(preset))
+		btn.add_theme_font_size_override("font_size",14)
+		var compact=_style(Color("162b2d"),Color("34504e"))
+		compact.content_margin_left=7; compact.content_margin_right=7
+		btn.add_theme_stylebox_override("normal",compact)
+		btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL; views.add_child(btn)
+	rotate_slider=_view_slider(view_box,"Rotate",-180,180,view_yaw,func(v): _set_view(v,view_tilt,view_distance))
+	tilt_slider=_view_slider(view_box,"Tilt",15,88,view_tilt,func(v): _set_view(view_yaw,v,view_distance))
+	zoom_slider=_view_slider(view_box,"Distance",2.8,26,view_distance,func(v): _set_view(view_yaw,view_tilt,v))
+	view_box.add_child(_button("Focus selected",_focus_selected))
+	var themes=OptionButton.new(); theme_selector=themes; themes.add_item("Palace"); themes.add_item("Battlefield")
+	themes.custom_minimum_size.y=42; themes.item_selected.connect(_change_theme)
+	view_box.add_child(_label("ENVIRONMENT",14,GOLD)); view_box.add_child(themes)
+	var badges=CheckButton.new(); badges.text="Optional piece icons"; badges.button_pressed=false
+	badges.tooltip_text="Rook = Haathi, bishop = Oont, knight = Ghoda. Select a piece for its name."
+	badges.toggled.connect(func(on): piece_badges.enabled=on); view_box.add_child(badges)
+	badge_opacity_slider=_view_slider(view_box,"Opacity",.1,1,.55,func(value): piece_badges.opacity=value)
+	badge_opacity_slider.step=.05; badge_opacity_slider.set_value_no_signal(.55)
+	turn_label=_label("",14,GOLD); box.add_child(turn_label)
+	status_label=_label("",27,LIGHT); status_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; box.add_child(status_label)
+	sub_label=_label("",15,MUTED); sub_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; box.add_child(sub_label)
+	check_label=_label("",16,Color("f19877")); check_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; box.add_child(check_label)
+	box.add_child(HSeparator.new())
+	selection_label=_label("",19,LIGHT); box.add_child(selection_label)
+	hint_label=_label("",15,MUTED); hint_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; box.add_child(hint_label)
+	var cinema:=CheckButton.new(); cinema.text="Cinematic captures"; cinema.button_pressed=cinematic
+	cinema.add_theme_font_size_override("font_size",16); cinema.toggled.connect(_save_capture_cinematic); view_box.add_child(cinema)
+	skip_button=_button("Skip animation",_skip); box.add_child(skip_button); skip_button.visible=false
+	var opening:=CheckButton.new(); opening.text="Opening tour"; opening.button_pressed=intro_enabled
+	opening.add_theme_font_size_override("font_size",16)
+	opening.toggled.connect(_toggle_intro)
+	view_box.add_child(opening)
+	var audio_row:=HBoxContainer.new(); view_box.add_child(audio_row)
+	var mute:=CheckButton.new(); mute.text="Mute all"; mute.button_pressed=sound.muted
+	mute.toggled.connect(sound.set_muted); audio_row.add_child(mute)
+	var volume:=HSlider.new(); volume.min_value=0; volume.max_value=1; volume.step=.05
+	volume.value=sound.volume; volume.custom_minimum_size.x=110; volume.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	volume.tooltip_text="Effects volume"; volume.value_changed.connect(sound.set_volume); audio_row.add_child(volume)
+	view_box.add_child(HSeparator.new());view_box.add_child(_label("ATMOSPHERE",14,GOLD))
+	var music=CheckButton.new();music.text="Background music";music.button_pressed=sound.music_enabled
+	music.toggled.connect(sound.set_music_enabled);view_box.add_child(music)
+	var music_level=_view_slider(view_box,"Music",0,1,sound.music_volume,sound.set_music_volume)
+	music_level.step=.05;music_level.set_value_no_signal(sound.music_volume)
+	var dust=CheckButton.new();dust.text="Dust effects";dust.button_pressed=dust_enabled
+	dust.toggled.connect(_set_dust_enabled);view_box.add_child(dust)
+	box.add_child(_button("Home",_show_home))
+	box.add_child(_button("New game",func(): _new_game()))
+	var controls:=HBoxContainer.new(); box.add_child(controls)
+	var undo=_button("Undo",_undo); undo.size_flags_horizontal=Control.SIZE_EXPAND_FILL; controls.add_child(undo)
+	var flip=_button("Turn board",_flip); flip.size_flags_horizontal=Control.SIZE_EXPAND_FILL; controls.add_child(flip)
+	box.add_child(HSeparator.new()); box.add_child(_label("MOVE CHRONICLE",14,GOLD))
+	move_list=RichTextLabel.new(); move_list.bbcode_enabled=true; move_list.custom_minimum_size=Vector2(0,135)
+	move_list.add_theme_font_size_override("normal_font_size",15); move_list.scroll_following=true; box.add_child(move_list)
+	box.add_child(_label("CAPTURED",13,MUTED))
+	capture_label=_label("",14,LIGHT); capture_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; box.add_child(capture_label)
+	box.add_child(HSeparator.new())
+	study_box.add_child(_button("Haathi encounter",func(): _new_game(true)))
+	study_box.add_child(_button("Haathi walk study",_walk_study))
+	study_box.add_child(_button("Ghoda jump",_knight_study))
+	study_box.add_child(_button("Raja footwork",_royal_walk_study.bind("k")))
+	study_box.add_child(_button("Rani footwork",_royal_walk_study.bind("q")))
+	study_box.add_child(_button("Haathi portrait",_haathi_portrait))
+	study_box.add_child(_button("Haathi face",_haathi_face))
+	study_box.add_child(_button("Pyada study",_pyada_study))
+	study_box.add_child(_button("Pyada portrait",_pyada_portrait))
+	study_box.add_child(_button("Royal mounts",_mounted_study))
+	study_box.add_child(_button("Ghoda portrait",_mount_portrait.bind("n")))
+	study_box.add_child(_button("Oont portrait",_mount_portrait.bind("b")))
+	study_box.add_child(_button("Rani portrait",_mount_portrait.bind("q")))
+	study_box.add_child(_button("Raja portrait",_mount_portrait.bind("k")))
+	study_box.add_child(_button("Royal Blue Raja portrait",_mount_portrait.bind("k",true)))
+	study_box.add_child(_button("Rani encounter",_royal_encounter.bind("q")))
+	study_box.add_child(_button("Raja encounter",_royal_encounter.bind("k")))
+	study_box.add_child(_button("Ghoda encounter",_encounter_study.bind("n")))
+	study_box.add_child(_button("Oont encounter",_encounter_study.bind("b")))
+	study_box.add_child(_button("Armour colours",_armour_study))
+	box.add_child(_button("Claim draw",_claim_draw))
+	view_box.add_child(_label("Graphics quality",16,LIGHT))
+	var quality:=OptionButton.new()
+	for quality_title in ["Battery Saver","Balanced","Sharp"]:quality.add_item(quality_title)
+	quality.select(graphics_quality);quality.item_selected.connect(_set_graphics_quality);view_box.add_child(quality)
+	var quality_help=_label("Sharp uses more battery. Balanced is recommended.",13,MUTED);quality_help.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;view_box.add_child(quality_help)
+	var fps:=CheckButton.new(); fps.text="60 FPS"; fps.toggled.connect(func(on): Engine.max_fps=60 if on else 30); view_box.add_child(fps)
+	box.add_child(_button("Credits",_credits))
+	var bottom:=MarginContainer.new();ui_bottom=bottom; bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	bottom.offset_top=-38; bottom.offset_left=34; bottom.offset_right=-30; ui.add_child(bottom)
+	bottom.add_child(_label("HAATHI · OONT · GHODA · RANI · RAJA · PYADA     /     Standard chess. Extraordinary battles.",13,MUTED))
+	promotion_panel=PanelContainer.new(); ui.add_child(promotion_panel)
+	promotion_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER); promotion_panel.offset_left=-180; promotion_panel.offset_right=180
+	promotion_panel.offset_top=-200; promotion_panel.offset_bottom=200
+	promotion_panel.add_theme_stylebox_override("panel",_style(INK,GOLD,12)); promotion_panel.visible=false
+	intro_panel=PanelContainer.new(); ui.add_child(intro_panel)
+	intro_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	intro_panel.anchor_left=.025; intro_panel.anchor_right=.735
+	intro_panel.anchor_top=.79; intro_panel.anchor_bottom=.935
+	intro_panel.add_theme_stylebox_override("panel",_style(Color("101923ee"),GOLD,9))
+	var intro_row:=VBoxContainer.new(); intro_row.add_theme_constant_override("separation",6); intro_panel.add_child(intro_row)
+	var factions:=HBoxContainer.new(); intro_row.add_child(factions)
+	var red_side=_label("RED CAMP",13,Color("e4958b")); red_side.size_flags_horizontal=Control.SIZE_EXPAND_FILL; factions.add_child(red_side)
+	var green_side=_label("GREEN CAMP",13,Color("8dc6a5")); green_side.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; factions.add_child(green_side)
+	var captions:=VBoxContainer.new(); captions.size_flags_horizontal=Control.SIZE_EXPAND_FILL; intro_row.add_child(captions)
+	intro_title=_label("Meet your army",20,GOLD); captions.add_child(intro_title)
+	intro_subtitle=_label("",14,LIGHT); intro_subtitle.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; captions.add_child(intro_subtitle)
+	intro_progress=ProgressBar.new(); intro_progress.custom_minimum_size.y=4; intro_progress.show_percentage=false
+	var fill:=StyleBoxFlat.new(); fill.bg_color=GOLD; fill.set_corner_radius_all(2)
+	var track:=StyleBoxFlat.new(); track.bg_color=Color("253544"); track.set_corner_radius_all(2)
+	intro_progress.add_theme_stylebox_override("fill",fill)
+	intro_progress.add_theme_stylebox_override("background",track)
+	captions.add_child(intro_progress)
+	var skip_intro=_button("Skip intro ›",_end_intro); skip_intro.name="SkipIntro"; skip_intro.custom_minimum_size=Vector2(110,44); skip_intro.size_flags_horizontal=Control.SIZE_SHRINK_END; skip_intro.add_theme_font_size_override("font_size",14)
+	for state in ["normal","hover","pressed"]:
+		var skip_style=skip_intro.get_theme_stylebox(state).duplicate(); skip_style.content_margin_top=4; skip_style.content_margin_bottom=4; skip_style.content_margin_left=12; skip_style.content_margin_right=12; skip_intro.add_theme_stylebox_override(state,skip_style)
+	intro_row.add_child(skip_intro)
+	intro_panel.visible=false
+	mobile_layout=preload("res://scripts/mobile_layout.gd").new();mobile_layout.app=self;add_child(mobile_layout)
+	get_viewport().size_changed.connect(_responsive)
+	if OS.has_feature("web"):
+		# Browser orientation can settle after Godot emits its resize signal.
+		var display_watch:=Timer.new();display_watch.wait_time=.25
+		display_watch.timeout.connect(func():
+			if _configure_display():call_deferred("_responsive"))
+		add_child(display_watch);display_watch.start()
+	_responsive()
+	_view_preset("front")
+	_set_developer_mode(false)
+
+func _credits() -> void:
+	var dialog:=AcceptDialog.new(); dialog.title="Shatranj · Credits"
+	dialog.dialog_text="Models and skeletal animation developed in Blender. Rani face and upper hair adapted from the user-provided ChessPieces sculpt.\nOriginal hide, cloth, leather and metal surfaces.\nOriginal foley; animal calls: BigSoundBank, Wikimedia Commons and OpenGameArt (public domain / CC0). See AUDIO_CREDITS.txt.\nBuilt with Godot Engine, distributed under the MIT license.\nGodot copyright and license: https://godotengine.org/license/\n\nVersion 1.1 · Local two-player chess."
 	add_child(dialog); dialog.popup_centered(Vector2i(560,240)); dialog.confirmed.connect(dialog.queue_free)
 
 func _set_graphics_quality(value:int) -> void:
