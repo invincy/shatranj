@@ -176,6 +176,8 @@ func toggle_academy(title:String):
   academy_groups[key].visible=key==academy_open
   academy_headers[key].get_meta("arrow").text="−" if key==academy_open else "+"
   academy_headers[key].set_meta("expanded",key==academy_open)
+ # Recalculate the scroll range after nested lesson groups change visibility.
+ scroll.queue_sort()
  # Keep the section just opened reachable after a long Basics list collapses.
  scroll.ensure_control_visible.call_deferred(academy_headers[title])
 func open_lesson(index:int):
