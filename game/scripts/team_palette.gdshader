@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_back;
+render_mode cull_disabled;
 uniform sampler2D source_map : source_color, filter_linear_mipmap;
 uniform vec4 source_tint : source_color = vec4(1.0);
 uniform float surface_roughness = .8;

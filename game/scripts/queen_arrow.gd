@@ -16,7 +16,13 @@ func align_arrow():
  var hand=skeleton.find_bone("hand_l")
  if hand<0:return
  skeleton.force_update_all_bone_transforms()
- var grip=skeleton.to_global(skeleton.get_bone_global_pose(hand).origin)+Vector3.UP*.14
+ var grip_pose=skeleton.get_bone_global_pose(hand)
+ # The repaired court rig puts the wrist at the sculpt's bow grip. The
+ # string lies just inside it; follow its draw instead of adding a world-Y offset.
+ var string_offset=Vector3(-.061,-.005,-.058)
+ var draw=skeleton.find_bone("bow_draw")
+ if draw>=0:string_offset+=skeleton.get_bone_pose_position(draw)-skeleton.get_bone_rest(draw).origin
+ var grip=skeleton.to_global(grip_pose*string_offset)
  var owner_piece=get_parent() as Node3D
  var target:Vector3=owner_piece.get_meta("arrow_target",grip+owner_piece.global_basis.z*5.0)
  var aim=(target-grip).normalized()
