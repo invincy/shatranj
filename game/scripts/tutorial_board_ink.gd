@@ -57,6 +57,8 @@ func mark(square:int,color:Color,kind:String):
    ring(square,0,.13,Color(MOVE,.70));ring(square,.105,.14,MOVE)
   "capture":
    ring(square,.425,.475,DANGER);ring(square,.38,.49,Color(DANGER,.18))
+  "threat":
+   ring(square,.44,.49,DANGER);ring(square,.39,.52,Color(DANGER,.18))
   "selected":
    ring(square,.38,.49,Color(GOLD,.22));ring(square,.425,.465,GOLD)
   _:
