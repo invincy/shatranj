@@ -361,7 +361,8 @@ func _build_world() -> void:
 	sun.directional_shadow_max_distance=32; world.add_child(sun)
 	# A soft fill reaches characters only, keeping the battlefield contrast intact.
 	var piece_fill=DirectionalLight3D.new();piece_fill.name="PieceFill";piece_fill.rotation_degrees=Vector3(-28,145,0);piece_fill.light_energy=.32;piece_fill.light_color=Color("dce8f1");piece_fill.light_cull_mask=2;piece_fill.shadow_enabled=false;world.add_child(piece_fill)
-	var board_key:=DirectionalLight3D.new();board_key.name="BoardKey";board_key.rotation_degrees=Vector3(-58,-28,0);board_key.light_color=Color("fff0d8");board_key.light_energy=1.0;board_key.light_cull_mask=6;board_key.shadow_enabled=true;board_key.shadow_opacity=.42;board_key.directional_shadow_max_distance=20;world.add_child(board_key)
+	var board_key:=DirectionalLight3D.new();board_key.name="BoardKey";board_key.rotation_degrees=Vector3(-58,-28,0);board_key.light_color=Color("fff0d8");board_key.light_energy=.67;board_key.light_cull_mask=6;board_key.shadow_enabled=true;board_key.shadow_opacity=.42;board_key.directional_shadow_max_distance=20;world.add_child(board_key)
+	var rim=DirectionalLight3D.new();rim.name="BoardRim";rim.rotation_degrees=Vector3(-22,145,0);rim.light_color=Color("bdd6ed");rim.light_energy=.42;rim.light_cull_mask=2;world.add_child(rim)
 	_box(world,Vector3(200,.10,200),Vector3(0,-.86,0),_mat(Color("101116")))
 	court=COURT.build(world)
 	battlefield=preload("res://scripts/battlefield.gd").build(world); battlefield.visible=false
@@ -392,7 +393,7 @@ func _build_world() -> void:
 func _board_letter(value: String, pos: Vector3) -> void:
 	var label:=Label3D.new(); label.text=value; label.position=pos
 	label.rotation_degrees.x=-90; label.font_size=48; label.pixel_size=.004
-	label.modulate=GOLD; label.outline_size=0; world.add_child(label)
+	label.modulate=Color("f5e6c9"); label.outline_size=2;label.outline_modulate=Color("22302b");label.font_size=54; world.add_child(label)
 
 func _square_pos(square: int) -> Vector3:
 	return Vector3(square%8-3.5,.055,3.5-square/8)
@@ -565,21 +566,26 @@ func _recolor(node: Node, black: bool, role: String) -> void:
 	for child in node.get_children(): _recolor(child,black,role)
 
 var court_materials: Dictionary = {}
-func _light_court_meshes(node: Node) -> void:
+func _light_court_meshes(node: Node,blue := false) -> void:
 	if node is MeshInstance3D:
 		node.layers=3
 		for surface in node.mesh.get_surface_count():
 			var original=node.get_active_material(surface)
 			if not original is StandardMaterial3D:continue
-			var key=original.get_instance_id()
+			var key=str(original.get_instance_id())+":"+str(blue)
 			if not court_materials.has(key):
 				var material=original.duplicate() as StandardMaterial3D
 				# Painted cloth and skin reflect light; they must not glow in shadow.
 				material.emission_enabled=false
 				material.albedo_color*=Color(.92,.92,.92,1.0)
-				court_materials[key]=material
+				if blue and original.albedo_texture:
+					var painted=ShaderMaterial.new();painted.shader=preload("res://scripts/team_palette.gdshader")
+					painted.set_shader_parameter("source_map",original.albedo_texture);painted.set_shader_parameter("source_tint",material.albedo_color)
+					painted.set_shader_parameter("surface_roughness",original.roughness);painted.set_shader_parameter("surface_metallic",original.metallic)
+					court_materials[key]=painted
+				else:court_materials[key]=material
 			node.set_surface_override_material(surface,court_materials[key])
-	for child in node.get_children(): _light_court_meshes(child)
+	for child in node.get_children(): _light_court_meshes(child,blue)
 
 func _piece(p: String, square: int) -> Node3D:
 	var root:=Node3D.new(); world.add_child(root); root.position=_square_pos(square)
@@ -590,19 +596,15 @@ func _piece(p: String, square: int) -> Node3D:
 		var variant: String=team+"_"+role
 		var model: Node3D=assets[variant].instantiate()
 		root.add_child(model)
-		_light_court_meshes(model)
+		_light_court_meshes(model,team=="green")
 		var scale_by_role={"pyada":1.20/1.76,"haathi":1.599/1.41,"oont":1.82/2.02,"ghoda":1.74/1.88,"rani":1.52/1.09,"raja":1.57/1.22}
 		model.scale=Vector3.ONE*float(scale_by_role[role])
 		# Measured sole/hoof footprint centers in the imported court meshes.
 		var footprints={"pyada":Vector3(-.098,0,-.038) if team=="orange" else Vector3(-.095,0,-.081),"haathi":Vector3(-.032,0,-.133),"ghoda":Vector3(-.135,0,.208),"oont":Vector3(-.076,0,.153),"raja":Vector3(-.001,0,-.043),"rani":Vector3(-.049,0,.018)}
 		var center:Vector3=footprints[role]
 		model.position=Vector3(-center.x*model.scale.x,.038+.0936,-center.z*model.scale.z)
-		var pedestal: Node3D=assets["court_base"].instantiate()
-		root.add_child(pedestal)
-		pedestal.name="CourtPedestal"
-		pedestal.position.y=.038
 		var base_factor=1.24 if role=="haathi" else (1.10 if role in ["ghoda","oont"] else 1.0)
-		pedestal.scale=Vector3(base_factor,1.0,base_factor)
+		preload("res://scripts/board_presentation.gd").plinth(root,team=="green",base_factor)
 		root.set_meta("model_variant",variant)
 
 	else:
@@ -642,16 +644,9 @@ func _sync_pieces() -> void:
 
 func _marker(square: int, color: Color, dot: bool) -> void:
 	if is_instance_valid(training) and training.phase!="leaving":return
-	var ob:=MeshInstance3D.new(); var m:=_mat(color)
-	m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	if dot:
-		var mesh:=CylinderMesh.new(); mesh.top_radius=.115; mesh.bottom_radius=.115; mesh.height=.025
-		ob.mesh=mesh
-	else:
-		var mesh:=TorusMesh.new(); mesh.inner_radius=.36; mesh.outer_radius=.43; mesh.rings=24; mesh.ring_segments=8
-		ob.mesh=mesh
-	ob.material_override=m; ob.position=_square_pos(square)+Vector3(0,.05,0)
-	world.add_child(ob); markers.append(ob)
+	var drawing=preload("res://scripts/board_presentation.gd")
+	var ink=drawing.MOVE if dot else (drawing.CAPTURE if color.r>color.g*1.6 else drawing.SELECTED)
+	markers.append(drawing.marker(world,_square_pos(square),ink,dot))
 
 func _clear_markers() -> void:
 	for node in markers:
@@ -1267,7 +1262,7 @@ func _change_theme(index: int) -> void:
 	scene_environment.background_color=Color("080d17") if index==0 else Color("0c1720")
 	scene_environment.fog_density=.009 if index==0 else .006
 	scene_environment.fog_light_color=Color("29252a") if index==0 else Color("172a31")
-	scene_environment.ambient_light_energy=.46 if index==0 else .22
+	scene_environment.ambient_light_energy=.46 if index==0 else .18
 	scene_environment.ambient_light_color=Color("b9c5d1") if index==0 else Color("829daf")
 	var sunlight:=world.get_node("BattleSun") as DirectionalLight3D
 	sunlight.rotation_degrees=Vector3(-52,-28,0) if index==0 else Vector3(-34,-38,0)
@@ -1276,7 +1271,7 @@ func _change_theme(index: int) -> void:
 	sunlight.shadow_opacity=.55 if index==0 else .42
 	sunlight.shadow_enabled=index==0
 	world.get_node("BoardKey").visible=index==1
-	world.get_node("PieceFill").light_energy=.32 if index==0 else .48
+	world.get_node("PieceFill").light_energy=.32 if index==0 else .55
 	var sky_material=scene_environment.sky.sky_material as ProceduralSkyMaterial
 	sky_material.sky_top_color=Color("63798c") if index==0 else Color("162937")
 	sky_material.sky_horizon_color=Color("d5c5aa") if index==0 else Color("596c75")
@@ -1315,7 +1310,7 @@ func _update_ui() -> void:
 	var side_name="Saffron" if game.turn=="w" else "Emerald"
 	turn_label.text=side_name.to_upper()+" TO MOVE"
 	status_label.text=side_name+" to move"
-	sub_label.text=("You: "+("Saffron / White" if computer.human_side=="w" else "Emerald / Black")+" · Stockfish Level "+str(computer.level)) if computer and computer.enabled and not is_instance_valid(training) else "A royal game. A living battlefield."
+	sub_label.text=("You: "+("Saffron / White" if computer.human_side=="w" else "Royal Blue / Black")+" · Stockfish Level "+str(computer.level)) if computer and computer.enabled and not is_instance_valid(training) else "A royal game. A living battlefield."
 	check_label.text="CHECK — protect your Raja" if game.in_check() else ""
 	if ended:
 		status_label.text=("Emerald" if game.turn=="w" else "Saffron")+" wins" if result=="checkmate" else "Draw"
@@ -1425,7 +1420,7 @@ func _build_ui() -> void:
 	var themes=OptionButton.new(); theme_selector=themes; themes.add_item("Palace"); themes.add_item("Battlefield")
 	themes.custom_minimum_size.y=42; themes.item_selected.connect(_change_theme)
 	view_box.add_child(_label("ENVIRONMENT",14,GOLD)); view_box.add_child(themes)
-	var badges=CheckButton.new(); badges.text="Piece icons"; badges.button_pressed=true
+	var badges=CheckButton.new(); badges.text="Optional piece icons"; badges.button_pressed=false
 	badges.tooltip_text="Rook = Haathi, bishop = Oont, knight = Ghoda. Select a piece for its name."
 	badges.toggled.connect(func(on): piece_badges.enabled=on); view_box.add_child(badges)
 	badge_opacity_slider=_view_slider(view_box,"Opacity",.1,1,.55,func(value): piece_badges.opacity=value)

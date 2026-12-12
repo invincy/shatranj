@@ -22,7 +22,7 @@ func rect(control:Control,position:Vector2,size:Vector2):
  control.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT);control.position=position;control.size=size
 func refresh():
  if not status:return
- status.text=("Saffron" if app.game.turn=="w" else "Emerald")+" to move"+(" · CHECK" if app.game.in_check() else "")
+ status.text=("Saffron" if app.game.turn=="w" else "Royal Blue")+" to move"+(" · CHECK" if app.game.in_check() else "")
  if app.selected>=0 and app.game.board[app.selected]!="":status.text=app.NAMES[str(app.game.board[app.selected]).to_lower()]+" · "+app.Rules.square_name(app.selected)+" · Choose a square"
  if app.game.outcome()!="":status.text=app.game.outcome().replace("_"," ").capitalize()
 func layout():

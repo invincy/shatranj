@@ -15,6 +15,7 @@ func run():
    v.show_piece(role,12);await process_frame
    var low=Vector2(INF,INF);var high=Vector2(-INF,-INF)
    for mesh in v.model.find_children("*","MeshInstance3D",true,false):
+    if not mesh.is_visible_in_tree():continue
     for point in range(8):
      var screen=v.camera.unproject_position(mesh.global_transform*mesh.get_aabb().get_endpoint(point))*v.size/Vector2(v.viewport3d.size)+v.position
      low=low.min(screen);high=high.max(screen)

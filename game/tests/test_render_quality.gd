@@ -16,7 +16,7 @@ func run():
    if mesh.layers!=3:continue
    for surface in mesh.mesh.get_surface_count():
     var material=mesh.get_active_material(surface)
-    if material is StandardMaterial3D:
+    if material is StandardMaterial3D and mesh.mesh.surface_get_material(surface) is StandardMaterial3D:
      assert(not material.emission_enabled,"court piece must not glow")
      assert(material.albedo_texture==mesh.mesh.surface_get_material(surface).albedo_texture,"original court texture preserved")
  var sizing=load("res://scripts/render_quality.gd")

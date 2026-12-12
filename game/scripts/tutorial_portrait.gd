@@ -27,6 +27,8 @@ func refresh_resolution():
 func show_piece(piece:String,square:int):
  if is_instance_valid(model):stage.remove_child(model);model.queue_free()
  model=app._piece(piece,square);model.reparent(stage,false);model.position=Vector3.ZERO;model.rotation=Vector3(0,.15,0)
+ var shadow=model.get_node_or_null("ContactShadow")
+ if shadow:shadow.hide();shadow.set_process(false)
  animal=piece.to_lower() in ["r","b","n"]
  cycle=0;app._animate(model,"idle",.7);frame_model()
 func frame_model():
@@ -34,6 +36,7 @@ func frame_model():
  camera.h_offset=0;camera.v_offset=0
  var lower=Vector2(INF,INF);var upper=Vector2(-INF,-INF)
  for mesh in model.find_children("*","MeshInstance3D",true,false):
+  if not mesh.is_visible_in_tree():continue
   var bounds:AABB=mesh.get_aabb()
   for i in range(8):
    var point:Vector3=camera.global_transform.affine_inverse()*mesh.global_transform*bounds.get_endpoint(i)

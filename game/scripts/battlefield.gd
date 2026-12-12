@@ -131,11 +131,7 @@ static func brazier(parent: Node3D,pos: Vector3) -> void:
  C.box(parent,Vector3(.65,.8,.65),pos+Vector3(0,.4,0),stone)
  C.box(parent,Vector3(.8,.12,.8),pos+Vector3(0,.86,0),stone)
  C.cylinder(parent,pos+Vector3(0,1.04,0),.25,.26,metal,.45)
- var glow=OmniLight3D.new();glow.name="BrazierGlow";glow.position=pos+Vector3(0,1.45,0);glow.light_color=Color("ffb264");glow.light_energy=1.4;glow.omni_range=4.0;glow.omni_attenuation=1.5;glow.shadow_enabled=false;parent.add_child(glow)
- var fire=C.material(Color("e6a132"));fire.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;fire.emission_enabled=true;fire.emission=Color("ee7926")
- for offset in [-.13,0,.13]:
-  var ob=MeshInstance3D.new();var sphere=SphereMesh.new();sphere.radius=.11;sphere.height=.42
-  ob.mesh=sphere;ob.position=pos+Vector3(offset,1.35+absf(offset),0);ob.material_override=fire;parent.add_child(ob)
+ var fire=preload("res://scripts/camp_fire.gd").new();fire.position=pos+Vector3(0,1.11,0);parent.add_child(fire)
 
 static func build(parent: Node3D) -> Node3D:
  var field=Node3D.new();field.name="Battlefield";parent.add_child(field)
