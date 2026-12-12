@@ -63,6 +63,18 @@ func run():
      assert(absf(e.distance_to(h)-sk.get_bone_rest(sk.find_bone(hand)).origin.length())<.001,"forearm cannot stretch")
    print("QUEEN deformation ",role," ",clip," max edge extension=",worst)
    assert(worst<.10,"queen mesh spike in "+str(clip))
+  # Captured queens must use their own defeat pose rather than the pawn's
+  # knee IK and spear-arm recoil, which stretched the gown by over 22 cm.
+  var attacker=app._piece("r" if role=="Q" else "R",28)
+  var reaction=preload("res://scripts/infantry_capture.gd").state(attacker,piece,Vector3.FORWARD)
+  var hit_stretch=0.0
+  for frame in 13:
+   preload("res://scripts/mounted_motion.gd").defender_reaction(piece,reaction,frame/12.0)
+   var posed=sample(mesh,sk)
+   for edge in edges:hit_stretch=maxf(hit_stretch,posed[edge[0].x].distance_to(posed[edge[0].y])-edge[1])
+  assert(hit_stretch<.10,"queen hit reaction cannot tear the gown")
+  print("QUEEN hit ",role," max edge extension=",hit_stretch)
+  attacker.queue_free()
   app._animate(piece,"attack");player.advance(.75);app._freeze_piece(piece)
   var idle=sample(mesh,sk)
   for i in vertices.size():assert(idle[i].distance_to(vertices[i]+Vector3(0,.22,0))<.015,"idle restores intact sculpt")
