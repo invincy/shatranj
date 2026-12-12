@@ -438,7 +438,7 @@ func _presentation_speed() -> float:
 func _presentation_tween() -> Tween:
 	return create_tween().set_speed_scale(_presentation_speed())
 
-func _animate(node: Node3D, clip: String, speed := 1.0) -> void:
+func _animate(node: Node3D, clip: String, speed := 1.0, blend := .12) -> void:
 	if str(node.get_meta("piece","")).to_lower()=="q":_held_arrow(node,clip in ["attack","threat"])
 	if node.get_parent()==world and clip!="idle":speed*=_presentation_speed()
 	var player=_animation_player(node)
@@ -446,10 +446,12 @@ func _animate(node: Node3D, clip: String, speed := 1.0) -> void:
 	for name in player.get_animation_list():
 		if str(name).to_lower().ends_with(clip):
 			if clip in ["idle","walk"]: player.get_animation(name).loop_mode=Animation.LOOP_LINEAR
-			player.play(name,.12,speed); return
+			player.play(name,blend,speed); return
 
 func _freeze_piece(node: Node3D) -> void:
-	_animate(node,"idle")
+	# A paused blend preserves the previous attack pose forever. Snap to idle
+	# before pausing so travel, capture cleanup and portraits start intact.
+	_animate(node,"idle",1.0,0.0)
 	var player=_animation_player(node)
 	if player:
 		player.advance(0.0)
@@ -616,6 +618,7 @@ func _piece(p: String, square: int) -> Node3D:
 	if role in ["pyada","haathi"]:CourtRigRepair.apply(root,role)
 	root.set_meta("piece",p)
 	if role=="rani":
+		preload("res://scripts/queen_rig_repair.gd").apply(root)
 		var arrow=preload("res://scripts/queen_arrow.gd").new();arrow.name="QueenArrow";root.add_child(arrow)
 	_freeze_piece(root)
 	return root
