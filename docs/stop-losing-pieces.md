@@ -24,3 +24,7 @@ Twelve new MP3s use calm Aoede at final 1.2×, runtime pitch/rate 1. Scripts, pr
 Rendered layout checks passed 320×640, 390×844, 844×390 and 1280×800, including language/replay/mute/exit, complete audio loading, touch targets and control bounds. The chapter uses a higher overview camera, full-width teaching text and coral threat rings outside piece pedestals. Independent and assessment exercises omit destination highlights. Logic checks cover all twenty positions, alternative safe moves, material arithmetic, real replies, hints, scoring, fresh retries, XP/reload and interrupted match restoration.
 
 The expanded Academy exposed a real stale scroll range after opening/collapsing nested lesson groups. Explicitly queueing the existing ScrollContainer layout refresh fixes it; the regression checks the range against content minimum height and injects an actual wheel event. The test also flushes layout before measuring the input target. The release workflow runs the two new chapter suites alongside existing gameplay, animation, camera, portrait and rendered team-color checks. Concurrent source updates for court articulation and Royal Blue were integrated without dropping their release gates.
+
+## Current playback update
+
+Academy narration now targets 1.1× using pitch-preserving derivatives of these same recordings. The original 1.2× generation metadata above remains provenance, not the current playback setting. See [narration speed](narration-speed.md) for the exact conversion, unchanged source hashes and cue-clock mapping.

@@ -39,10 +39,7 @@ func start(t):
 
 func update(t):
  var times=HI_TIMES if language=="hi" else GU_TIMES
- if t.voice.player.playing:
-  clock=t.voice.player.get_playback_position()
- else:
-  clock=t.lesson_elapsed
+ clock=t.narration_time()
  if t.app.busy or beat>=times.size() or clock<times[beat]:return
  match beat:
   0:

@@ -18,7 +18,7 @@ func run():
    if language=="gu":t.language_button.pressed.emit();await frames()
    t.layout();await frames()
    check(t.voice.player.playing,"Recorded audio playing: "+language)
-   check(t.voice.player.pitch_scale==1.0,"Final 1.2x audio is not sped up again")
+   check(t.voice.player.pitch_scale==1.0,"Final 1.1x audio is not sped up again")
    check(t.voice.player.stream.get_length()>20,"Real complete narration loaded")
    if language=="hi":
     var routes:Array=[];var markers:Array=[];t.safety.describe(t,routes,markers)

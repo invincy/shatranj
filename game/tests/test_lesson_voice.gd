@@ -20,7 +20,7 @@ func run():
  for index in range(7):
   training.load_lesson(index)
   check(training.voice.player.stream.resource_path.ends_with(training.LessonVoice.FILES[index] + ".mp3"), "correct clip for basic lesson " + str(index))
-  check(abs(training.voice.player.stream.get_length() - durations[index]) < 0.15, "clip has complete measured duration " + str(index))
+  check(abs(training.voice.player.stream.get_length() - durations[index]/.88) < 0.15, "clip has complete measured duration " + str(index))
   check(training.voice.player.pitch_scale == 1.0, "no duplicate speed adjustment " + str(index))
  training.voice_mute.button_pressed = true
  check(not training.voice.player.playing and not app.sound.music_voice.stream_paused, "mute stops speech and restores music")
@@ -39,7 +39,7 @@ func run():
  for index in [7, 8]:
   training.load_lesson(index)
   check(training.voice.player.stream.resource_path.ends_with(training.LessonVoice.FILES[index] + ".mp3"), "correct clip for tactic " + str(index))
-  check(abs(training.voice.player.stream.get_length() - durations[index]) < 0.15, "complete tactic recording " + str(index))
+  check(abs(training.voice.player.stream.get_length() - durations[index]/.88) < 0.15, "complete tactic recording " + str(index))
  training.voice.player.finished.emit()
  check(not app.sound.music_voice.stream_paused, "natural completion restores music")
  check(not training.voice.play_lesson(99) and not training.voice.player.playing, "invalid lesson fails without stale narration")

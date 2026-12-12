@@ -19,7 +19,7 @@ func run():
   check(t.story.language==language and t.voice.player.playing,"recording starts: "+language)
   t.voice.stop()
   for i in range(9):
-   t.lesson_elapsed=40
+   t.lesson_elapsed=t.voice.wall_seconds(40.0)
    t.story.update(t)
    while app.busy:await process_frame
    if i==2:check(app.game.board[59]=="k" and not app.game.in_check("b"),"king escaped")
