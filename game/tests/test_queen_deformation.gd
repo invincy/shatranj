@@ -27,7 +27,18 @@ func run():
   var original=app.assets[("orange" if role=="Q" else "green")+"_rani"].instantiate();root.add_child(original)
   var source=figure(original);var a=mesh.mesh.surface_get_arrays(0);var old=source.mesh.surface_get_arrays(0)
   assert(a[Mesh.ARRAY_VERTEX]==old[Mesh.ARRAY_VERTEX],"keep original sculpt")
-  assert(a[Mesh.ARRAY_INDEX]==old[Mesh.ARRAY_INDEX] and a[Mesh.ARRAY_TEX_UV]==old[Mesh.ARRAY_TEX_UV],"keep topology and painted texture")
+  assert(a[Mesh.ARRAY_TEX_UV]==old[Mesh.ARRAY_TEX_UV],"keep painted texture UVs")
+  assert(old[Mesh.ARRAY_INDEX].size()-a[Mesh.ARRAY_INDEX].size()==report.string_indices_removed and report.string_indices_removed>0,"replace only the old string faces")
+  var kept_triangles={};var current:PackedInt32Array=a[Mesh.ARRAY_INDEX];var previous:PackedInt32Array=old[Mesh.ARRAY_INDEX];var original_vertices:PackedVector3Array=old[Mesh.ARRAY_VERTEX]
+  for k in range(0,current.size(),3):kept_triangles[Vector3i(current[k],current[k+1],current[k+2])]=true
+  var removed_vertices={}
+  for k in range(0,previous.size(),3):
+   if kept_triangles.has(Vector3i(previous[k],previous[k+1],previous[k+2])):continue
+   for j in 3:
+    var id=previous[k+j];var point:Vector3=original_vertices[id]
+    assert(point.x>.13 and point.x<.18 and point.z>0 and point.z<.025 and point.y>.29 and point.y<1.0,"body and solid bow faces must remain intact")
+    removed_vertices[id]=true
+  assert(removed_vertices.size()==report.string_vertices,"only the original thread is replaced")
   var weights:PackedFloat32Array=a[Mesh.ARRAY_WEIGHTS];var vertices:PackedVector3Array=a[Mesh.ARRAY_VERTEX];var indices:PackedInt32Array=a[Mesh.ARRAY_INDEX];var stride=weights.size()/vertices.size()
   for i in vertices.size():
    var total=0.0

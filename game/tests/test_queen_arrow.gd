@@ -9,8 +9,9 @@ func run():
   app._animate(piece,"attack");await process_frame
   arrow.align_arrow()
   assert(arrow.visible)
-  assert(arrow.global_position.distance_to(app._bow_release_point(piece))<.001)
-  assert(arrow.global_basis.y.dot((target-arrow.global_position).normalized())>.999)
+  assert(arrow.nock_position.distance_to(app._bow_release_point(piece))<.001)
+  var expected=target-arrow.nock_position;expected.y=0.0
+  assert(arrow.global_basis.y.dot(expected.normalized())>.999)
   for old in piece.find_children("RoyalHeldArrow*","MeshInstance3D",true,false):assert(not old.visible)
   app._held_arrow(piece,false);assert(not arrow.visible)
   app._freeze_piece(piece);assert(not arrow.visible)
