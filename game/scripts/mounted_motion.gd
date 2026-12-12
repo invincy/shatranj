@@ -124,7 +124,9 @@ static func aim_blade(rig: Dictionary,tip_local: Vector3,target: Vector3) -> voi
 static func defender_reaction(victim: Node3D,state: Dictionary,p: float) -> void:
 	var rig: Dictionary=state.victim_rig
 	victim.position=state.victim_start+state.direction*.24*p
-	if state.victim_feet.size()!=2:
+	# The queen has a fitted bow rig and her own defeat clip. Infantry knee
+	# IK and spear-arm recoil pull her sleeve and gown onto unrelated joints.
+	if state.victim_feet.size()!=2 or str(victim.get_meta("piece","")).to_lower()=="q":
 		sample_clip(rig,"defeat",p)
 		if str(victim.get_meta("piece","")).to_lower()=="r":
 			var head: int=rig.bones.get("head",-1)
