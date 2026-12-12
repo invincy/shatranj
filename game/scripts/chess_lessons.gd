@@ -53,7 +53,7 @@ func _ready():
  var next:=Button.new();next.text="Next lesson";next.custom_minimum_size.y=42;next.pressed.connect(func():load_lesson(available[(available.find(lesson_index)+1)%available.size()]));next.size_flags_horizontal=Control.SIZE_EXPAND_FILL;actions.add_child(next)
  progress=wrapped("");add_child(progress)
  details=wrapped("");add_child(details)
- add_child(wrapped("K king · Q queen · R rook · B bishop · N knight · P pawn. Lowercase letters are Black / Emerald."))
+ add_child(wrapped("K king · Q queen · R rook · B bishop · N knight · P pawn. Lowercase letters are Black / Royal Blue."))
  add_child(wrapped("More lessons planned: openings, development and king safety."))
  load_lesson(0)
 

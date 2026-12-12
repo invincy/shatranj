@@ -78,7 +78,7 @@ func status_text()->String:
  if status=="waiting":return "Waiting for friend · open Room to share"
  if status!="playing":return status.replace("_"," ").capitalize()
  if not state.get("friendOnline",true):return "Friend disconnected · room stays open"
- return "Your turn · "+("Saffron" if human_side=="w" else "Emerald") if app.game.turn==human_side else "Friend’s turn"
+ return "Your turn · "+("Saffron" if human_side=="w" else "Royal Blue") if app.game.turn==human_side else "Friend’s turn"
 func _process(delta):
  if not bridge:return
  elapsed+=delta
