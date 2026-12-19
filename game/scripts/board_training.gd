@@ -65,7 +65,7 @@ func _ready():
  for key in ["game","notation","last_move","facing_by_square","cinematic","flipped","board_look","view_yaw","view_tilt","view_distance","ended"]:saved[key]=app.get(key)
  var empty_notation:Array[String]=[]
  app.notation=empty_notation;app.last_move={};app.facing_by_square={};app.cinematic=false;app.flipped=false
- available=[0,1,2,3,4,5,6] if category=="basics" else ([10,11,12,13,14,15] if category=="safety" else [7,8,9])
+ available=[0,1,2,3,4,5] if category=="basics" and start_index!=6 else ([10,11,12,13,14,15] if category=="safety" else [6,7,8,9])
  panel=preload("res://scripts/lesson_card.gd").new();panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);panel.anchor_left=.72;panel.offset_left=10;panel.offset_right=-12;panel.offset_top=24;panel.offset_bottom=-24;add_child(panel)
  panel.add_theme_stylebox_override("panel",app._style(Color("10252ced"),Color("806e48"),12))
  var outer:=VBoxContainer.new();outer.add_theme_constant_override("separation",8);panel.add_child(outer)
@@ -115,7 +115,7 @@ func _ready():
  more.get_popup().id_pressed.connect(func(id):app.mobile_layout.zoom(-1.0 if id==0 else 1.0))
  tutorial_badges=preload("res://scripts/piece_badges.gd").new();tutorial_badges.game_view=app;tutorial_badges.tutorial=true;tutorial_badges.enabled=false;tutorial_badges.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(tutorial_badges)
  guidance=preload("res://scripts/tutorial_guidance.gd").new();guidance.training=self;add_child(guidance)
- layout();load_lesson(start_index if start_index in available else available[0])
+ layout();load_lesson(start_index if start_index in available else (7 if category=="tactics" else available[0]))
 func layout():
  if not panel:return
  var size:=get_viewport().get_visible_rect().size
@@ -124,7 +124,7 @@ func layout():
  app.camera.keep_aspect=Camera3D.KEEP_WIDTH if portrait else Camera3D.KEEP_HEIGHT
  if heading:heading.visible=size.x>=1000 and size.y>=600
  if portrait:
-  var panel_height:float=clampf(size.y*.28,224,256)+(50 if complete else 0)
+  var panel_height:float=clampf(size.y*.28,200,256)+(50 if complete else 0)
   var panel_top:float=size.y-panel_height-10
   app.mobile_layout.rect(app.board_container,Vector2(0,66),Vector2(size.x,panel_top-60))
   app.mobile_layout.rect(panel,Vector2(10,panel_top),Vector2(size.x-20,panel_height))
@@ -134,14 +134,15 @@ func layout():
   app.mobile_layout.rect(panel,Vector2(left,66),Vector2(size.x-left-10,size.y-76))
  if portrait_view and index<10:
   var portrait_width:float=clampf(panel.size.x*.46,138,190)
-  var portrait_height:float=maxf(panel.size.y+110,portrait_width*2.2)
+  var controls_height:=120 if complete else 68
+  var portrait_height:float=minf(portrait_width*2.2,panel.size.y-controls_height+(48 if portrait else 0))
   portrait_space.custom_minimum_size.x=portrait_width-12
-  portrait_view.foot_anchor_y=panel.position.y+panel.size.y-(120 if complete else 68)
-  portrait_view.head_ceiling=panel.position.y-40 if portrait else INF
-  app.mobile_layout.rect(portrait_view,Vector2(panel.position.x+panel.size.x-portrait_width-4,panel.position.y+panel.size.y-(120 if complete else 68)-portrait_height*.96),Vector2(portrait_width,portrait_height))
+  portrait_view.foot_anchor_y=panel.position.y+panel.size.y-controls_height
+  portrait_view.head_ceiling=panel.position.y-32 if portrait else INF
+  app.mobile_layout.rect(portrait_view,Vector2(panel.position.x+panel.size.x-portrait_width-4,panel.position.y+panel.size.y-controls_height-portrait_height*.96),Vector2(portrait_width,portrait_height))
   portrait_view.frame_model()
  if tutorial_badges:app.mobile_layout.rect(tutorial_badges,app.board_container.position,app.board_container.size)
- if not app.busy and not shot_active and phase in ["practice","complete"]:fit_board(74.0 if index>=10 else 54.0)
+ if not app.busy and not shot_active and phase in ["practice","complete"]:fit_board(74.0 if index>=10 else 78.0)
 func label(value:String,size:int)->Label:
  var result=app._label(value,size,app.LIGHT);result.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;return result
 func load_lesson(value:int):
@@ -261,12 +262,12 @@ func demonstrate(serial:int):
  var role:String=str(app.game.board[lesson.from]).to_lower()
  var intro=preload("res://scripts/capture_camera.gd").shot(app.camera,start,start,role,role,app.viewport.size)
  set_camera_stage("introduction")
- await camera_shot(intro.position,intro.focus,.4)
+ await camera_shot(intro.position,intro.focus,.55)
  if serial!=lesson_serial or phase!="demo":return
  await get_tree().create_timer(.6).timeout
  if serial!=lesson_serial or phase!="demo":return
  set_camera_stage("movement")
- await camera_shot(app.board_camera,app.board_look,.35)
+ await camera_shot(app.board_camera,app.board_look,.5)
  if serial!=lesson_serial or phase!="demo":return
  # Keep the narrated movement/capture onsets from the existing recordings.
  # Short introductions fit before them; no speed or audio edits are needed.
@@ -278,7 +279,7 @@ func demonstrate(serial:int):
 func capture_shot(attacker:Node3D,victim:Node3D,record:Dictionary):
  shot_active=true;set_camera_stage("capture")
  var shot=preload("res://scripts/capture_camera.gd").shot(app.camera,attacker.position,victim.position,str(record.piece).to_lower(),str(record.captured).to_lower(),app.viewport.size)
- await camera_shot(shot.position,shot.focus,.28)
+ await camera_shot(shot.position,shot.focus,.42)
 func stop_camera():
  if pin_tween and pin_tween.is_running():pin_tween.kill()
  pin_stage=""
@@ -295,7 +296,7 @@ func finish_demonstration(serial:int):
  # Let the capture/arrival read before returning to the full board.
  await get_tree().create_timer(.35).timeout
  if serial!=lesson_serial or phase!="demo_reset":return
- await camera_shot(app.board_camera,app.board_look,.35)
+ await camera_shot(app.board_camera,app.board_look,.5)
  if serial!=lesson_serial or phase!="demo_reset":return
  shot_active=false;app.cinematic=false;set_camera_stage("board")
  var lesson:Dictionary=Lessons.LESSONS[index]
@@ -374,12 +375,12 @@ func fit_board(tilt:float):
   var edge=app._square_pos(0)+Vector3(-.69,-.05,.69)
   var actual=app.camera.unproject_position(edge)*app.board_container.size/Vector2(app.viewport.size)
   var depth=-(app.camera.global_transform.affine_inverse()*edge).z
-  board_v_offset=(app.board_container.size.y-58.0-actual.y)*2.0*depth*tangent/app.board_container.size.x
+  board_v_offset=(app.board_container.size.y-minf(88.0,maxf(14.0,app.board_container.size.y-app.board_container.size.x*.94))-actual.y)*2.0*depth*tangent/app.board_container.size.x
   app.camera.v_offset=board_v_offset
 func enter_practice(serial:int):
  phase="practice_ready"
  var start=app.camera.position;var rotation=app.camera.quaternion;var offset=app.camera.v_offset
- fit_board(54.0)
+ fit_board(78.0)
  var destination=app.board_camera
  app.camera.position=start;app.camera.quaternion=rotation;app.camera.v_offset=offset
  set_camera_stage("board")

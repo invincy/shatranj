@@ -24,7 +24,13 @@ func run():
  while app.busy:await process_frame
  check(t.complete and app.pieces.has(28),"animation completes exercise")
  for index in range(1,7):
-  t.load_lesson(index);await practice(t);var square:int=t.Lessons.LESSONS[index].from;t.tap(square)
+  if index==6:
+   app._show_home()
+   app._begin_training("tactics",6)
+   t=app.training
+  else:
+   t.load_lesson(index)
+  await practice(t);var square:int=t.Lessons.LESSONS[index].from;t.tap(square)
   var target:int=6 if index==6 else app.game.legal_moves(square)[0].to
   t.tap(target)
   while app.busy:await process_frame

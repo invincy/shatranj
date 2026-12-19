@@ -9,6 +9,15 @@ var hero_title:Label
 var hero_subtitle:Label
 var hero_controls:VBoxContainer
 var veil:TextureRect
+var entrance:Tween
+func reveal(target:Control):
+ if entrance and entrance.is_running():entrance.kill()
+ content.modulate.a=1.0
+ if reduced_motion:return
+ target.modulate.a=.15
+ entrance=create_tween()
+ entrance.tween_property(target,"modulate:a",1.0,.32).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
 var drift:=0.0
 var reduced_motion:=false
 var settings:Button
@@ -46,12 +55,13 @@ func clear():
  titles.clear();action_buttons.clear();academy_groups.clear();academy_headers.clear();scroll.scroll_vertical=0
  if is_instance_valid(hero):hero.hide()
  scroll.show();veil.show()
+ if screen!="home":reveal(content)
  for child in content.get_children():content.remove_child(child);child.queue_free()
 func text(value:String,size:int=18):
  var label=preload("res://scripts/bilingual_labels.gd").label(value,size) if value.contains(" (") else app._label(value,size,app.LIGHT);label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
  if size>=32:
   titles.append(label)
-  var font:=SystemFont.new();font.font_names=PackedStringArray(["Georgia","Noto Serif"]);label.add_theme_font_override("font",font);label.add_theme_color_override("font_color",app.GOLD)
+  var font:=preload("res://assets/fonts/Cinzel.ttf");label.add_theme_font_override("font",font);label.add_theme_color_override("font_color",app.GOLD)
  content.add_child(label);layout()
 func button(label:String,callback:Callable,icon_name:String=""):
  if icon_name=="":
@@ -75,6 +85,7 @@ func show_home():
  row.add_child(royal_button("PLAY",show_play,"res://assets/ui/swords.svg"))
  row.add_child(royal_button("CHALLENGES",show_challenges,"res://assets/icons/n.svg"))
  get_child(0).move_child(settings,-1)
+ reveal(hero)
  layout()
 func royal_button(caption:String,callback:Callable,icon:String,primary:=false)->Button:
  var b=preload("res://scripts/royal_menu_button.gd").new();b.caption=caption;b.primary=primary;b.progress_count=app.academy.completed.size();b.emblem=load(icon);b.custom_minimum_size.y=94 if primary else 64;b.size_flags_horizontal=Control.SIZE_EXPAND_FILL;b.tooltip_text="Choose a lesson or continue learning" if primary else caption.capitalize();b.pressed.connect(callback);action_buttons.append(b);return b
@@ -115,7 +126,7 @@ func action(title:String,subtitle:String,callback:Callable,icon:String,primary:=
  content.add_child(b);action_buttons.append(b);layout();return b
 func continue_learning():
  var index:int=app.academy.next_lesson()
- app._begin_training("safety" if index>=10 else ("basics" if index<7 else "tactics"),index)
+ app._begin_training("safety" if index>=10 else ("basics" if index<6 else "tactics"),index)
 func confirm_new():
  var dialog:=ConfirmationDialog.new();dialog.dialog_text="Start a new match? Your current match will be replaced.";dialog.confirmed.connect(func():app._new_game();app._home_play());dialog.canceled.connect(dialog.queue_free);dialog.confirmed.connect(dialog.queue_free);add_child(dialog);dialog.popup_centered()
 func show_learn():
@@ -127,7 +138,7 @@ func show_learn():
   resume.tooltip_text=preload("res://scripts/chess_lessons.gd").LESSONS[next].title
  academy_section("Basics","How pieces move",[0,1,2,3,4,5],"basics")
  academy_section("Intermediate","Special moves, tactics and checkmate",[6,7,8,9],"tactics")
- academy_section("Stop Losing Pieces","Piece safety · five lessons + mixed challenge",[10,11,12,13,14,15],"tactics")
+ academy_section("Stop Losing Pieces","Five lessons + challenge",[10,11,12,13,14,15],"tactics")
  academy_section("Advanced","Strategy and endgames",[],"opening")
  button("Back",show_home)
  layout()
@@ -140,7 +151,9 @@ func academy_row(caption:String,callback:Callable,icon:String,parent:VBoxContain
  row.add_theme_font_override("font",preload("res://scripts/bilingual_labels.gd").FONT)
  row.add_theme_font_size_override("font_size",16)
  for state in ["normal","hover","pressed","focus"]:
-  var style=StyleBoxFlat.new();style.bg_color=Color(1,1,1,.06) if state!="normal" else Color(0,0,0,0)
+  var style=StyleBoxFlat.new();style.bg_color=Color("285046ee") if state!="normal" else Color("102623c9")
+  style.border_color=app.GOLD if state!="normal" else Color("947545")
+  style.border_width_left=3 if icon=="learn" else 1
   style.content_margin_left=10;style.content_margin_right=10;style.content_margin_top=6;style.content_margin_bottom=6
   style.set_corner_radius_all(6);row.add_theme_stylebox_override(state,style)
  row.add_theme_color_override("font_color",app.LIGHT);row.add_theme_color_override("font_hover_color",app.GOLD)
@@ -181,13 +194,13 @@ func toggle_academy(title:String):
  # Keep the section just opened reachable after a long Basics list collapses.
  scroll.ensure_control_visible.call_deferred(academy_headers[title])
 func open_lesson(index:int):
- app._begin_training("safety" if index>=10 else ("basics" if index<7 else "tactics"),index)
+ app._begin_training("safety" if index>=10 else ("basics" if index<6 else "tactics"),index)
 func stage(title:String,subtitle:String,indices:Array,first:int):
  var done:int=app.academy.count(indices)
  var next:=first
  for index in indices:
   if not app.academy.completed.has(index):next=index;break
- action(title,subtitle+" · "+str(done)+"/"+str(indices.size()),func():app._begin_training("basics" if next<7 else "tactics",next),"learn" if first==0 else "tactics")
+ action(title,subtitle+" · "+str(done)+"/"+str(indices.size()),func():app._begin_training("basics" if next<6 else "tactics",next),"learn" if first==0 else "tactics")
 func show_challenges():
  screen="challenges";clear();text("Tactical challenges",38);text("Keep your king safe. Find the double attack.",17)
  action("Break the pin","Free your Haathi without exposing your Raja",func():app._begin_training("tactics",7),"tactics")
@@ -211,7 +224,7 @@ func open_lessons(_category:String):show_learn()
 
 func show_play():
  screen="play";clear();text("Enter the battlefield",38)
- if OS.has_feature("web"):action("Play with a friend","Private room · share an invite link",func():confirm_start(app.online.open_lobby),"swords",true)
+ if OS.has_feature("web"):action("Play with a friend","Private room · share a code",func():confirm_start(app.online.open_lobby),"swords",true)
  action("Play Computer","Choose your army and difficulty",show_computer,"play",true)
  action("Local two-player","Share this screen with a friend",func():confirm_start(app._start_local),"basics")
  if not app.game.history.is_empty():button("Continue battle",app._home_play,"play")

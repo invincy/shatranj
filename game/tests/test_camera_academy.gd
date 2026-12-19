@@ -44,7 +44,7 @@ func run():
   app.queue_free();await frames();print("ACADEMY_LAYOUT failures=",failures);quit(failures);return
  root.size=Vector2i(414,896)
  for index in range(9):
-  if index in [0,7]:
+  if index in [0,6]:
    app._show_home();app._begin_training("basics" if index==0 else "tactics",index)
   else:app.training.load_lesson(index)
   var t=app.training

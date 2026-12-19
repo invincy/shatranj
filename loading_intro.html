@@ -1,7 +1,14 @@
 <style>
 #status {visibility:visible;background:#0b171b;color:#eddfbc;font-family:system-ui,sans-serif;overflow:auto}
 .loading-intro {text-align:center;padding:20px}
-.loading-intro h1 {font-size:24px;letter-spacing:.12em;font-weight:500;color:#e6bf72}
+#status {background:radial-gradient(ellipse at 50% 40%,#23473d,#091716 65%,#060e0e)}
+.loading-intro h1 {font:600 clamp(28px,7vw,58px) Georgia,serif;letter-spacing:.09em;color:#f4d78c;margin:0;text-shadow:0 3px 4px #120e05}
+.loading-intro small {font:12px Georgia,serif;letter-spacing:.18em;color:#e3c991}
+.loading-intro p {margin-top:24px}
+.war-table {perspective:540px;display:grid;place-items:center;height:min(32vh,210px)}
+.war-table i {width:min(42vw,30vh,184px);aspect-ratio:1;box-sizing:border-box;border:4px double #e5c07a;background:repeating-conic-gradient(#dbc999 0 25%,#254d41 0 50%) 0 0/25% 25%;box-shadow:0 5px #8f6331,0 14px 30px #020d0c;transform:rotateX(52deg) rotateZ(-12deg);animation:board-drift 7s ease-in-out infinite alternate}
+@keyframes board-drift {to {transform:rotateX(36deg) rotateZ(12deg)}}
+#status:has(.startup-recovery) .war-table {display:none}
 .loading-intro p {font-size:15px}
 #status-progress {accent-color:#d5b46e;height:5px;bottom:15%;width:min(320px,75%)}
 #status-notice {max-width:650px;margin:16px;flex-shrink:0}

@@ -16,7 +16,7 @@ func contour(inset:float)->PackedVector2Array:
  return PackedVector2Array([r.position+Vector2(cut,0),Vector2(r.end.x-cut,r.position.y),Vector2(r.end.x,r.position.y+cut),r.end-Vector2(0,cut),r.end-Vector2(cut,0),Vector2(r.position.x+cut,r.end.y),Vector2(r.position.x,r.end.y-cut),r.position+Vector2(0,cut)])
 func _draw():
  if size.x<40 or size.y<40:return
- var bright=is_hovered() or has_focus()
+ var bright=is_hovered() or has_focus() or is_pressed()
  draw_colored_polygon(contour(0),Color("382512"))
  draw_colored_polygon(contour(2),Color("f1cf7b") if bright else Color("b79550"))
  draw_colored_polygon(contour(4),Color("543a19") if primary else Color("0b1614"))
@@ -24,6 +24,7 @@ func _draw():
  for point in face:
   colors.append((Color("d0a64f") if primary else Color("294b3b")).lerp(Color("8c571d") if primary else Color("122a23"),point.y/size.y))
  draw_polygon(face,colors)
+ if is_pressed():draw_colored_polygon(face,Color(0,0,0,.24))
  # Bevel highlights and inset border remain sharp at every phone resolution.
  var border=contour(9);border.append(border[0]);draw_polyline(border,Color("e9bf67") if primary else Color("72836a"),1,true)
  draw_line(Vector2(16,11),Vector2(size.x-16,11),Color(1,.87,.55,.5),1)
@@ -41,4 +42,4 @@ func _draw():
   var track=Rect2(Vector2(left,size.y-24),Vector2(size.x-left-22,3))
   draw_rect(track,Color("47391f"));draw_rect(Rect2(track.position,Vector2(track.size.x*progress_count/float(Academy.lesson_count()),3)),Color("ffe3a1"))
   draw_string(ThemeDB.fallback_font,Vector2(left,size.y-32),"Royal Academy",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0c1"))
-  draw_string(ThemeDB.fallback_font,Vector2(size.x-48,size.y-32),str(progress_count)+" / "+str(Academy.lesson_count()),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0c1"))
+  draw_string(ThemeDB.fallback_font,Vector2(size.x-65,size.y-32),str(progress_count)+" / "+str(Academy.lesson_count()),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0c1"))

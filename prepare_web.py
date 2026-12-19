@@ -99,7 +99,7 @@ assert 'window.shatranjShowStartupFailure(err)' in html
 html=html.replace('</head>','<script src="startup-recovery.js"></script></head>',1)
 html=html.replace('</head>',(ROOT/'loading_intro.html').read_text(encoding='utf-8')+'\n</head>',1)
 html=html.replace('"args":[]','"args":["--web-loading-intro"]',1)
-html=html.replace('<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">','<section class="loading-intro"><h1>SHATRANJ</h1><p>Loading game…</p></section>',1)
+html=html.replace('<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">','<section class="loading-intro"><div class="war-table" aria-hidden="true"><i></i></div><h1>SHATRANJ</h1><small>THE ROYAL BATTLEFIELD</small><p>Loading game…</p></section>',1)
 html=html.replace('<progress id="status-progress">','<progress id="status-progress" aria-label="Loading game">')
 html=html.replace('src="index.js"','src="index.js?v=mobile-11a"')
 (DEST/'index.html').write_text(html,encoding='utf-8')
