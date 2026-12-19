@@ -225,7 +225,7 @@ func open_lessons(_category:String):show_learn()
 
 func show_play():
  screen="play";clear();text("Enter the battlefield",38)
- if OS.has_feature("web"):action("Play with a friend","Private room · share a code",func():confirm_start(app.online.open_lobby),"swords",true)
+ if OS.has_feature("web"):action("Play with friends","Direct invitations · private room codes",func():confirm_start(app.online.open_lobby),"swords",true)
  action("Play Computer","Choose your army and difficulty",show_computer,"play",true)
  action("Local two-player","Share this screen with a friend",func():confirm_start(app._start_local),"basics")
  if not app.game.history.is_empty():button("Continue battle",app._home_play,"play")

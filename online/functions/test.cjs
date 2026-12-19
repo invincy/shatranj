@@ -1,0 +1,10 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const {apply,view}=require('./rooms.cjs');
+const w='a'.repeat(64),b='b'.repeat(64),invite='c'.repeat(64),other='d'.repeat(64);
+function room(){return apply('join',{token:b,invite},apply('create',{token:w,invite},null,1000),1000);}
+function move(r,token,uci,n=r.moves.length){return apply('move',{token,move:uci,revision:n,request:String(n).padStart(32,'0')},r,2000);}
+test('two seats, private capability, expiry, reconnect',()=>{let r=room();assert.equal(view(r,w).side,'w');assert.equal(view(r,b).side,'b');assert.throws(()=>apply('join',{token:other,invite},r,2000),/two players/);assert.throws(()=>apply('state',{token:other},r,2000),/seat/);assert.equal(apply('join',{token:b,invite},r,2000),r);assert.throws(()=>apply('state',{token:w},r,99e9),/expired/);assert(!JSON.stringify(view(r,w)).includes(r.white));});
+test('turns, legal moves, duplicate delivery, stale revision',()=>{let r=room();assert.throws(()=>move(r,b,'e7e5'),/turn/);assert.throws(()=>move(r,w,'e2e5'),/legal/);r=move(r,w,'e2e4');assert.equal(move(r,w,'e2e4',0),r);assert.throws(()=>move(r,b,'e7e5',0),/changed/);r=move(r,b,'e7e5');assert.deepEqual(r.moves,['e2e4','e7e5']);});
+test('checkmate, terminal idempotency, resignation, claims',()=>{let r=room();for(const [token,uci] of [[w,'f2f3'],[b,'e7e5'],[w,'g2g4'],[b,'d8h4']])r=move(r,token,uci);assert.equal(r.status,'black_wins');assert.equal(move(r,b,'d8h4',3),r);assert.throws(()=>move(r,w,'a2a3'),/ended/);assert.equal(apply('resign',{token:b},room(),2000).status,'white_wins');assert.throws(()=>apply('claim',{token:w},room(),2000),/cannot/);});
+test('castling, en passant and underpromotion',()=>{let r=room();const seq=['e2e4','a7a6','e4e5','d7d5','e5d6','e7e6','g1f3','g8f6','f1e2','f8e7','e1g1'];for(const u of seq)r=move(r,r.moves.length%2?b:w,u);assert.equal(r.moves.at(-1),'e1g1');});
+
+test('underpromotion is preserved',()=>{let r=room();for(const u of ['a2a4','h7h5','a4a5','h5h4','a5a6','h4h3','a6b7','h3g2','b7a8n'])r=move(r,r.moves.length%2?b:w,u);assert.equal(r.moves.at(-1),'b7a8n');});
