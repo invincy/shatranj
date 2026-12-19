@@ -1,59 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 	<head>
-<script>
-// Presentation only. Firebase Authentication enforces the account disable.
-// Keep the notice local to the matching persisted Firebase user.
-(function accountNotice(){
- const record='firebase:authUser:AIzaSyBeVpUqcRO_VXfQrGVL5OaSGHKFB8XEQMc:[DEFAULT]';
- const payload='Wv9mt2YiCn1VuwYQdC0h9j3c5TqA+FB3M4XjcrE7d5+jZ4yHM/DGmUPiJSuyZJqgEqe0eRJ2wYcfzxruaMGC6KEIOkzC';
- let shown=false;
- async function check(uid){
-  if(!uid||shown)return;
-  try{
-   const bytes=Uint8Array.from(atob(payload),c=>c.charCodeAt(0));
-   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(uid));
-   const key=await crypto.subtle.importKey('raw',digest,'AES-GCM',false,['decrypt']);
-   const text=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12));
-   if(shown)return;
-   shown=true;
-   const show=()=>{
-    const notice=document.createElement('dialog');
-    notice.textContent=new TextDecoder().decode(text);
-    notice.setAttribute('aria-label','Access blocked');
-    notice.style.cssText='position:fixed!important;inset:0!important;box-sizing:border-box!important;margin:0!important;border:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;display:grid!important;place-items:center!important;background:#0b1322!important;color:white!important;text-align:center!important;padding:24px!important;font:600 clamp(20px,4vw,32px)/1.45 system-ui!important';
-    notice.oncancel=e=>e.preventDefault();
-    document.body.append(notice);
-    notice.showModal();
-    document.querySelectorAll('video,audio').forEach(el=>el.pause());
-   };
-   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',show,{once:true});
-   else show();
-  }catch{/* Other accounts have no matching notice. */}
- }
- function read(){
-  try{
-   const user=JSON.parse(localStorage.getItem(record));
-   if(user?.uid){check(user.uid);return}
-  }catch{}
-  try{
-   const req=indexedDB.open('firebaseLocalStorageDb');
-   req.onupgradeneeded=()=>req.transaction.abort();
-   req.onsuccess=()=>{
-    const db=req.result,store='firebaseLocalStorage';
-    try{
-     if(!db.objectStoreNames.contains(store))return;
-     const entry=db.transaction(store).objectStore(store).get(record);
-     entry.onsuccess=()=>check(entry.result?.value?.uid);
-    }finally{db.close()}
-   };
-  }catch{}
- }
- read();
- addEventListener('storage',event=>{if(event.key===record&&event.newValue)read()});
- addEventListener('pageshow',event=>{if(event.persisted)read()});
-})();
-</script>
 <meta name="description" content="Play Shatranj: Indian-inspired 3D chess with living pieces and cinematic captures.">
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
@@ -174,7 +121,7 @@ body {
 #status:has(.startup-recovery) .loading-intro {padding:8px}
 </style>
 
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#102628"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Shatranj"><link rel="stylesheet" href="install.css"><script defer src="install.js"></script><script defer src="computer.js"></script><link rel="stylesheet" href="online.css"><script defer src="online.js"></script><script defer src="graphics-recovery.js"></script></head>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#102628"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Shatranj"><link rel="stylesheet" href="install.css"><script defer src="install.js"></script><script defer src="computer.js"></script><link rel="stylesheet" href="online.css"><script defer src="online.js"></script><script defer src="friends.js"></script><script type="module" src="friends-auth.js"></script><script defer src="graphics-recovery.js"></script></head>
 	<body>
 		<canvas id="canvas">
 			Your browser does not support the canvas tag.
@@ -190,9 +137,9 @@ body {
 			<div id="status-notice"></div>
 		</div>
 
-		<script src="court-a939e64bf554-1572864.js"></script>
+		<script src="court-c23f65914682-1572864.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":["--web-loading-intro"],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":46865008,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":["--web-loading-intro"],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":46864400,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
