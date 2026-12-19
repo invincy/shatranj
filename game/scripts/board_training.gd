@@ -13,6 +13,7 @@ var voice_mute:Button
 var app
 var panel:PanelContainer
 var category:="basics"
+var study=preload("res://scripts/army_study.gd").new()
 var available:Array=[]
 var index:=0
 var start_index:=-1
@@ -66,6 +67,7 @@ func _ready():
  var empty_notation:Array[String]=[]
  app.notation=empty_notation;app.last_move={};app.facing_by_square={};app.cinematic=false;app.flipped=false
  available=[0,1,2,3,4,5] if category=="basics" and start_index!=6 else ([10,11,12,13,14,15] if category=="safety" else [6,7,8,9])
+ if category=="study":available=[16,17]
  panel=preload("res://scripts/lesson_card.gd").new();panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);panel.anchor_left=.72;panel.offset_left=10;panel.offset_right=-12;panel.offset_top=24;panel.offset_bottom=-24;add_child(panel)
  panel.add_theme_stylebox_override("panel",app._style(Color("10252ced"),Color("806e48"),12))
  var outer:=VBoxContainer.new();outer.add_theme_constant_override("separation",8);panel.add_child(outer)
@@ -77,7 +79,7 @@ func _ready():
  picker=OptionButton.new();picker.custom_minimum_size.y=44;picker.clip_text=true;picker.fit_to_longest_item=false;picker.clip_contents=true
  picker.add_theme_font_override("font",Labels.FONT);picker.get_popup().add_theme_font_override("font",Labels.FONT)
  for i in available:
-  var role=["p","r","b","n","q","k","k","r","n","q","n","p","p","r","n","k"][i]
+  var role=["p","r","b","n","q","k","k","r","n","q","n","p","p","r","n","k","p","k"][i]
   picker.add_icon_item(load("res://assets/icons/"+role+".svg"),Lessons.LESSONS[i].title,i)
  picker.add_theme_constant_override("icon_max_width",22)
  picker.item_selected.connect(func(item):load_lesson(picker.get_item_id(item)));top_bar=HBoxContainer.new();top_bar.add_theme_constant_override("separation",8);add_child(top_bar)
@@ -142,7 +144,7 @@ func layout():
   app.mobile_layout.rect(portrait_view,Vector2(panel.position.x+panel.size.x-portrait_width-4,panel.position.y+panel.size.y-controls_height-portrait_height*.96),Vector2(portrait_width,portrait_height))
   portrait_view.frame_model()
  if tutorial_badges:app.mobile_layout.rect(tutorial_badges,app.board_container.position,app.board_container.size)
- if not app.busy and not shot_active and phase in ["practice","complete"]:fit_board(74.0 if index>=10 else 78.0)
+ if not app.busy and not shot_active and phase in ["practice","complete","explore"]:fit_board(74.0 if index>=10 else 78.0)
 func label(value:String,size:int)->Label:
  var result=app._label(value,size,app.LIGHT);result.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;return result
 func load_lesson(value:int):
@@ -158,7 +160,9 @@ func load_lesson(value:int):
  var lesson:Dictionary=Lessons.LESSONS[index]
  if index>=10:
   picker_caption.text="[b]"+lesson.title.split(" · ")[1]+"[/b]";heading.text=picker_caption.text;picker.text="";picker.icon=null
-  safety.start(self);return
+  if index>=16:study.start(self)
+  else:safety.start(self)
+  return
  portrait_view.show();portrait_space.show()
  app.game=app.Rules.new(lesson.fen)
  if DEMO_DEFENDERS.has(index) and phase=="demo":app.game.board[DEMO_DEFENDERS[index]]="p"
@@ -167,7 +171,7 @@ func load_lesson(value:int):
  shot_history.clear()
  app._marker(lesson.from,app.GOLD,false)
  var display:String=lesson.title.split(" · ")[1]
- var role=["p","r","b","n","q","k","k","r","n","q","n","p","p","r","n","k"][index]
+ var role=["p","r","b","n","q","k","k","r","n","q","n","p","p","r","n","k","p","k"][index]
  var title:String="[img=20x20]res://assets/icons/"+role+".svg[/img] "+Labels.format_name(display)
  heading.text=title;picker_caption.text=title;picker.text="";picker.icon=null
  portrait_view.show_piece(str(app.game.board[lesson.from]),lesson.from)
@@ -189,7 +193,10 @@ func play_narration():
  voice_status.text="Hinglish narration" if playing else "Audio unavailable — follow the written lesson"
 func tap(square:int):
  if index>=10:
-  safety.tap(self,square);return
+  if index>=16:
+   if phase=="explore":study.tap(self,square)
+  else:safety.tap(self,square)
+  return
  if phase!="practice" or app.busy or complete:return
  var lesson:Dictionary=Lessons.LESSONS[index]
  if square==lesson.from:
@@ -218,6 +225,9 @@ func move_finished():
  if app.game.history.is_empty():return
  stop_camera();set_camera_stage("board")
  app.camera.position=app.board_camera;app.camera.look_at(app.board_look)
+ finish_exercise()
+
+func finish_exercise():
  app.academy.finish(index)
  phase="complete";complete=true;selected=false;completed[index]=true;next_button.disabled=false;next_button.visible=true
  next_button.text="Back to Academy ✓" if index==available.back() else "Next lesson →"
@@ -246,7 +256,7 @@ func leave():
 func icon_button(symbol:String,tip:String,action:Callable)->Button:
  var button=Button.new();button.icon=load("res://assets/ui/tutorial-"+symbol+".svg");button.tooltip_text=tip;button.custom_minimum_size=Vector2(44,44);button.flat=true;button.pressed.connect(action);return button
 func advance():
- if index>=10:
+ if index in range(10,16):
   safety.advance(self);return
  if not complete:return
  if index==available.back():app._show_academy()

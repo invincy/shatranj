@@ -38,7 +38,8 @@ func _process(_delta):
 func describe(routes:Array,frames:Array,cue:Array):
  var t=training
  if t.index>=10:
-  t.safety.describe(t,routes,frames);return
+  if t.index<16:t.safety.describe(t,routes,frames)
+  return
  var lesson=t.Lessons.LESSONS[t.index]
  if t.index==7:
   var exposed=t.pin_stage=="exposed"

@@ -73,7 +73,7 @@ func run():
  print("PASS all 20 positions, legal solutions, alternate knight moves and exchange economics")
  app=load("res://scripts/main.gd").new();app.intro_enabled=false;app.academy.path="user://piece-safety-test.cfg";root.add_child(app);await frames()
  app.academy.completed.clear();var original=app.game
- check(app.academy.lesson_count()==16,"Six stable chapter IDs added")
+ check(app.academy.lesson_count()==18,"Safety and army lessons coexist")
  app._show_academy();await frames()
  check(app.home_menu.academy_groups.has("Stop Losing Pieces"),"Chapter in Academy")
  app.home_menu.toggle_academy("Stop Losing Pieces")

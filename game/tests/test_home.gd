@@ -12,7 +12,7 @@ func run():
  check(app.home_active and app.home_menu.visible and not app.game_ui.visible,"startup intro ends at home")
  var saved:String=app.game.fen()
  app.home_menu.show_learn();check(app.home_menu.screen=="learn","learning category menu")
- for section in [["Basics", [0,1,2,3,4,5]], ["Intermediate", [6,7,8,9]], ["Stop Losing Pieces", [10,11,12,13,14,15]]]:
+ for section in [["Basics", [0,1,2,3,4,5]], ["Know your army", [16,17]], ["Intermediate", [6,7,8,9]], ["Stop Losing Pieces", [10,11,12,13,14,15]]]:
   var group=app.home_menu.academy_groups[section[0]]
   check(group.get_child_count()==section[1].size(),"Academy count for "+section[0])
   group.get_child(0).pressed.emit()

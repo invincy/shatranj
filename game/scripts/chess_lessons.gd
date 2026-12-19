@@ -16,7 +16,9 @@ const LESSONS=[
 {"title": "13 · Count the exchange", "text": "Compare what you give up with what you win. Count every recapture.", "fen": "6k1/8/4p3/3p4/2P5/8/8/3R2K1 w - - 0 1", "from": 26, "targets": [35], "task": "Capture d5 with the cheaper piece, then finish the exchange."},
 {"title": "14 · Remove the attacker", "text": "Sometimes the safest defence is to capture the attacking piece.", "fen": "6k1/8/8/4p3/3N4/8/8/4R1K1 w - - 0 1", "from": 4, "targets": [36], "task": "Keep the knight on d4. Remove its attacker."},
 {"title": "15 · Keep your defender", "text": "Before moving a defender, ask what it will leave behind.", "fen": "6k1/8/8/8/B6r/8/8/RN4K1 w - - 0 1", "from": 1, "targets": [18, 11], "task": "Develop your knight. Keep the bishop defended."},
-{"title": "16 · Piece safety challenge", "text": "Solve at least four of five new positions independently.", "fen": "6k1/8/8/8/B6r/8/8/RN4K1 w - - 0 1", "from": 1, "targets": [18, 11], "task": "Develop your knight. Keep the bishop defended."}
+{"title": "16 · Piece safety challenge", "text": "Solve at least four of five new positions independently.", "fen": "6k1/8/8/8/B6r/8/8/RN4K1 w - - 0 1", "from": 1, "targets": [18, 11], "task": "Develop your knight. Keep the bishop defended."},
+{"title":"17 · Meet your army","text":"Count your army and compare trades.","fen":"","from":8,"targets":[],"task":"Tap a pawn."},
+{"title":"18 · The three stages","text":"Explore the opening, middlegame and endgame.","fen":"","from":1,"targets":[],"task":"Find a knight."}
 ]
 var available: Array[int]=[0,1,2,3,4,5,6,7,8,9]
 var rules

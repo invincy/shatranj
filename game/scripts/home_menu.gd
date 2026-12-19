@@ -126,7 +126,7 @@ func action(title:String,subtitle:String,callback:Callable,icon:String,primary:=
  content.add_child(b);action_buttons.append(b);layout();return b
 func continue_learning():
  var index:int=app.academy.next_lesson()
- app._begin_training("safety" if index>=10 else ("basics" if index<6 else "tactics"),index)
+ app._begin_training("study" if index>=16 else "safety" if index>=10 else ("basics" if index<6 else "tactics"),index)
 func confirm_new():
  var dialog:=ConfirmationDialog.new();dialog.dialog_text="Start a new match? Your current match will be replaced.";dialog.confirmed.connect(func():app._new_game();app._home_play());dialog.canceled.connect(dialog.queue_free);dialog.confirmed.connect(dialog.queue_free);add_child(dialog);dialog.popup_centered()
 func show_learn():
@@ -137,6 +137,7 @@ func show_learn():
   var resume=academy_row("Continue learning" if not app.academy.completed.is_empty() else "Start learning",continue_learning,"learn",content)
   resume.tooltip_text=preload("res://scripts/chess_lessons.gd").LESSONS[next].title
  academy_section("Basics","How pieces move",[0,1,2,3,4,5],"basics")
+ academy_section("Know your army","Piece values and game stages",[16,17],"basics")
  academy_section("Intermediate","Special moves, tactics and checkmate",[6,7,8,9],"tactics")
  academy_section("Stop Losing Pieces","Five lessons + challenge",[10,11,12,13,14,15],"tactics")
  academy_section("Advanced","Strategy and endgames",[],"opening")
@@ -175,7 +176,7 @@ func academy_section(title:String,subtitle:String,indices:Array,icon:String):
  academy_groups[title]=lessons_box;academy_headers[title]=header;header.set_meta("arrow",arrow)
  var lessons=preload("res://scripts/chess_lessons.gd").LESSONS
  for index in indices:
-  var role=["p","r","b","n","q","k","k","r","n","q","n","p","p","r","n","k"][index]
+  var role=["p","r","b","n","q","k","k","r","n","q","n","p","p","r","n","k","p","k"][index]
   var caption=lessons[index].title.split(" · ")[1]
   var lesson_row=academy_row(caption+("  ✓" if app.academy.completed.has(index) else ""),open_lesson.bind(index),"piece:"+role,lessons_box)
   lesson_row.set_meta("lesson_index",index);lesson_row.tooltip_text=caption
@@ -194,7 +195,7 @@ func toggle_academy(title:String):
  # Keep the section just opened reachable after a long Basics list collapses.
  scroll.ensure_control_visible.call_deferred(academy_headers[title])
 func open_lesson(index:int):
- app._begin_training("safety" if index>=10 else ("basics" if index<6 else "tactics"),index)
+ app._begin_training("study" if index>=16 else "safety" if index>=10 else ("basics" if index<6 else "tactics"),index)
 func stage(title:String,subtitle:String,indices:Array,first:int):
  var done:int=app.academy.count(indices)
  var next:=first
@@ -210,7 +211,7 @@ func show_progress():
  screen="progress";clear();text("Your academy record",38)
  text(str(app.academy.xp())+" XP · "+str(app.academy.completed.size())+" of "+str(app.academy.lesson_count())+" exercises",22)
  var meter=ProgressBar.new();meter.max_value=app.academy.lesson_count();meter.value=app.academy.completed.size();meter.show_percentage=false;meter.custom_minimum_size.y=8;content.add_child(meter)
- for row in [["Recruit (पदाति) · movement",[0,1,2,3,4,5]],["Cavalry (अश्वारोही) · castling",[6]],["Warrior (योद्धा) · tactics",[7,8]],["Winning the game",[9]],["Stop Losing Pieces",[10,11,12,13,14,15]]]:
+ for row in [["Recruit (पदाति) · movement",[0,1,2,3,4,5]],["Cavalry (अश्वारोही) · castling",[6]],["Warrior (योद्धा) · tactics",[7,8]],["Winning the game",[9]],["Know your army",[16,17]],["Stop Losing Pieces",[10,11,12,13,14,15]]]:
   var count:int=app.academy.count(row[1]);text(row[0]+"  "+str(count)+"/"+str(row[1].size()),18)
  text("Achievements",22)
  for item in [["First command",app.academy.completed.size()>0],["Know your army",app.academy.count([0,1,2,3,4,5])==6],["Tactical eye",app.academy.count([7,8])==2]]:
