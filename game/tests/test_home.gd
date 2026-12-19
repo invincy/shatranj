@@ -12,9 +12,13 @@ func run():
  check(app.home_active and app.home_menu.visible and not app.game_ui.visible,"startup intro ends at home")
  var saved:String=app.game.fen()
  app.home_menu.show_learn();check(app.home_menu.screen=="learn","learning category menu")
- app.home_menu.open_lessons("basics");check(app.training.available==[0,1,2,3,4,5,6],"basics launches 3D training")
- app._show_home();app.home_menu.open_lessons("tactics");check(app.training.available==[7,8],"tactics launches 3D training")
- app._show_home();app.home_menu.show_openings();check(app.home_menu.screen=="openings","future openings screen")
+ for section in [["Basics", [0,1,2,3,4,5]], ["Intermediate", [6,7,8,9]], ["Stop Losing Pieces", [10,11,12,13,14,15]]]:
+  var group=app.home_menu.academy_groups[section[0]]
+  check(group.get_child_count()==section[1].size(),"Academy count for "+section[0])
+  group.get_child(0).pressed.emit()
+  check(app.training.available==section[1],"Picker matches "+section[0])
+  check(app.training.index==section[1][0],"Correct first lesson for "+section[0])
+  app._show_academy()
  app._home_play();check(not app.home_active and app.game_ui.visible and not app.home_menu.visible,"Play enters match")
  check(app.game.fen()==saved,"learning preserves match")
  app._show_home();app._home_settings();check(app.sidebar_tabs.current_tab==1 and not app.home_active,"Settings opens view controls")

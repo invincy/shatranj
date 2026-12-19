@@ -361,8 +361,8 @@ func _build_world() -> void:
 	sun.directional_shadow_max_distance=32; world.add_child(sun)
 	# A soft fill reaches characters only, keeping the battlefield contrast intact.
 	var piece_fill=DirectionalLight3D.new();piece_fill.name="PieceFill";piece_fill.rotation_degrees=Vector3(-28,145,0);piece_fill.light_energy=.32;piece_fill.light_color=Color("dce8f1");piece_fill.light_cull_mask=2;piece_fill.shadow_enabled=false;world.add_child(piece_fill)
-	var board_key:=DirectionalLight3D.new();board_key.name="BoardKey";board_key.rotation_degrees=Vector3(-58,-28,0);board_key.light_color=Color("fff0d8");board_key.light_energy=.67;board_key.light_cull_mask=6;board_key.shadow_enabled=true;board_key.shadow_opacity=.42;board_key.directional_shadow_max_distance=20;world.add_child(board_key)
-	var rim=DirectionalLight3D.new();rim.name="BoardRim";rim.rotation_degrees=Vector3(-22,145,0);rim.light_color=Color("bdd6ed");rim.light_energy=.42;rim.light_cull_mask=2;world.add_child(rim)
+	var board_key:=DirectionalLight3D.new();board_key.name="BoardKey";board_key.rotation_degrees=Vector3(-58,-28,0);board_key.light_color=Color("fff0d8");board_key.light_energy=.24;board_key.light_cull_mask=4;board_key.shadow_enabled=true;board_key.shadow_opacity=.42;board_key.directional_shadow_max_distance=20;world.add_child(board_key)
+	var rim=DirectionalLight3D.new();rim.name="BoardRim";rim.rotation_degrees=Vector3(-22,145,0);rim.light_color=Color("bdd6ed");rim.light_energy=.13;rim.light_cull_mask=2;world.add_child(rim)
 	_box(world,Vector3(200,.10,200),Vector3(0,-.86,0),_mat(Color("101116")))
 	court=COURT.build(world)
 	battlefield=preload("res://scripts/battlefield.gd").build(world); battlefield.visible=false
@@ -381,6 +381,16 @@ func _build_world() -> void:
 		tile.position=_square_pos(square)+Vector3(0,-.005,0)
 		tile.material_override=pale if (square%8+square/8)%2==1 else dark
 		tile.layers=5;world.add_child(tile); tiles.append(tile)
+	var seam:=BoxMesh.new();seam.size=Vector3(8,.002,.032)
+	var inlay:=_mat(Color("aa956b"));inlay.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	seam.material=inlay
+	var lines:=MultiMesh.new();lines.transform_format=MultiMesh.TRANSFORM_3D;lines.mesh=seam;lines.instance_count=14
+	for n in range(7):
+		var edge:=float(n-3)
+		lines.set_instance_transform(n,Transform3D(Basis.IDENTITY,Vector3(0,.086,edge)))
+		lines.set_instance_transform(n+7,Transform3D(Basis(Vector3.UP,PI/2),Vector3(edge,.086,0)))
+	var grid:=MultiMeshInstance3D.new();grid.name="SquareBoundaries";grid.multimesh=lines
+	grid.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;world.add_child(grid)
 	for i in range(8):
 		_board_letter("abcdefgh"[i],Vector3(i-3.5,.05,4.29))
 		_board_letter(str(i+1),Vector3(-4.29,.05,3.5-i))
@@ -1273,7 +1283,7 @@ func _view_preset(preset: String) -> void:
 	match preset:
 		"front":
 			board_look=Vector3(0,.65,0)
-			_set_view(180.0 if flipped else 0.0,54.0 if is_instance_valid(mobile_layout) and mobile_layout.compact else 36.0,12.4 if is_instance_valid(mobile_layout) and mobile_layout.compact else 14.0)
+			_set_view(180.0 if flipped else 0.0,65.0 if is_instance_valid(mobile_layout) and mobile_layout.compact else 52.0,12.4 if is_instance_valid(mobile_layout) and mobile_layout.compact else 14.0)
 		"angled": _set_view(-146.0 if flipped else 34.0,40.0,17.5)
 		"top": _set_view(180.0 if flipped else 0.0,88.0,16.0)
 
@@ -1299,12 +1309,12 @@ func _change_theme(index: int) -> void:
 	scene_environment.background_color=Color("080d17") if index==0 else Color("0c1720")
 	scene_environment.fog_density=.009 if index==0 else .006
 	scene_environment.fog_light_color=Color("29252a") if index==0 else Color("172a31")
-	scene_environment.ambient_light_energy=.46 if index==0 else .18
-	scene_environment.ambient_light_color=Color("b9c5d1") if index==0 else Color("829daf")
+	scene_environment.ambient_light_energy=.46 if index==0 else .74
+	scene_environment.ambient_light_color=Color("b9c5d1") if index==0 else Color("a4b3bd")
 	var sunlight:=world.get_node("BattleSun") as DirectionalLight3D
 	sunlight.rotation_degrees=Vector3(-52,-28,0) if index==0 else Vector3(-34,-38,0)
-	sunlight.light_color=Color("fff1dc") if index==0 else Color("a8c4df")
-	sunlight.light_energy=.75 if index==0 else .24
+	sunlight.light_color=Color("fff1dc") if index==0 else Color("cfdae3")
+	sunlight.light_energy=.75 if index==0 else .72
 	sunlight.shadow_opacity=.55 if index==0 else .42
 	sunlight.shadow_enabled=index==0
 	world.get_node("BoardKey").visible=index==1
@@ -1378,9 +1388,9 @@ func _button(text: String,callback: Callable) -> Button:
 	var b:=Button.new(); b.text=text; b.custom_minimum_size=Vector2(0,46)
 	b.add_theme_font_size_override("font_size",16)
 	b.add_theme_color_override("font_color",LIGHT)
-	b.add_theme_stylebox_override("normal",_style(Color("162b2d"),Color("34504e")))
+	b.add_theme_stylebox_override("normal",_style(Color("16352f"),Color("92774a")))
 	b.add_theme_stylebox_override("hover",_style(Color("264641"),GOLD))
-	b.add_theme_stylebox_override("pressed",_style(Color("315d53"),GOLD))
+	b.add_theme_stylebox_override("pressed",_style(Color("0d2421"),GOLD))
 	b.pressed.connect(callback); return b
 
 func _sidebar_page(title: String) -> VBoxContainer:
@@ -1446,7 +1456,7 @@ func _build_ui() -> void:
 	for preset in ["front","angled","top"]:
 		var btn=_button("Overhead" if preset=="top" else str(preset).capitalize(),_view_preset.bind(preset))
 		btn.add_theme_font_size_override("font_size",14)
-		var compact=_style(Color("162b2d"),Color("34504e"))
+		var compact=_style(Color("16352f"),Color("92774a"))
 		compact.content_margin_left=7; compact.content_margin_right=7
 		btn.add_theme_stylebox_override("normal",compact)
 		btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL; views.add_child(btn)

@@ -4,6 +4,7 @@ var viewport3d:SubViewport
 var stage:Node3D
 var camera:Camera3D
 var model:Node3D
+const PREVIEW_SPEED := 0.75
 var cycle:=0.0
 var animal:=false
 var foot_anchor_y:=0.0
@@ -30,7 +31,7 @@ func show_piece(piece:String,square:int):
  var shadow=model.get_node_or_null("ContactShadow")
  if shadow:shadow.hide();shadow.set_process(false)
  animal=piece.to_lower() in ["r","b","n"]
- cycle=0;app._animate(model,"idle",.7);frame_model()
+ cycle=0;app._animate(model,"idle",.7*PREVIEW_SPEED);frame_model()
 func frame_model():
  if not camera or not is_instance_valid(model):return
  camera.h_offset=0;camera.v_offset=0
@@ -57,9 +58,9 @@ func frame_model():
 func _process(delta:float):
  if not is_instance_valid(model):return
  var previous=cycle
- cycle+=delta
- if cycle>12.0:cycle=0;app._animate(model,"idle",.7)
- elif cycle>2.0 and previous<=2.0:app._animate(model,"attack",.6)
- elif cycle>5.8 and previous<=5.8:app._animate(model,"idle",.7)
+ cycle+=delta*PREVIEW_SPEED
+ if cycle>12.0:cycle=0;app._animate(model,"idle",.7*PREVIEW_SPEED)
+ elif cycle>2.0 and previous<=2.0:app._animate(model,"attack",.6*PREVIEW_SPEED)
+ elif cycle>5.8 and previous<=5.8:app._animate(model,"idle",.7*PREVIEW_SPEED)
  # One lightweight character, lit separately; no repeated sound over the narration.
  model.rotation.y=.15+.18*sin(cycle*.6)
