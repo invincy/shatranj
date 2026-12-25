@@ -90,7 +90,7 @@ static func apply(root:Node3D,role:String)->void:
  for i in sk.get_bone_count():rests.append(sk.get_bone_rest(i))
  cache[key]={"skin":repaired,"library":library,"rest":rests};root.set_meta("court_arm_fit",role)
 static func pawn_joints(tip:Vector3)->Dictionary:
- # The two pawns are distinct sculpts: the blue fist is lower and farther back.
+ # The two pawns are distinct sculpts: the emerald fist is lower and farther back.
  if tip.x<-.42:
   return {"weapon":Vector3(-.26,1.26,-.11),"forearm_r":Vector3(-.36,1.02,-.15),"hand_r":Vector3(-.425,1.135,.02)}
  return {"weapon":Vector3(-.25,1.28,-.07),"forearm_r":Vector3(-.31,1.10,-.06),"hand_r":Vector3(-.39,1.215,.14)}

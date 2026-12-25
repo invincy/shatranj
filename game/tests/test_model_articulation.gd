@@ -78,7 +78,7 @@ func run():
   if role==role.to_lower():
    for mesh in piece.find_children("*","MeshInstance3D",true,false):
     if mesh.skin and mesh.is_visible_in_tree():
-     check(mesh.get_active_material(0) is ShaderMaterial,role+" receives blue palette")
+     check(mesh.get_active_material(0) is ShaderMaterial,role+" receives emerald palette")
   if role.to_lower() in ["r","b"]:
    # Exercise the played pickup / lance choreography as well as stored clips.
    piece.rotation=Vector3.ZERO
@@ -98,6 +98,7 @@ func run():
    else:
     var Motion=preload("res://scripts/mounted_motion.gd")
     piece.position=Motion.staging(piece,defender,Vector3.BACK)
+    check(piece.position.distance_to(defender.position)>.75,role+" mounted bases clear one another")
     var capture=Motion.capture_state(piece,defender,Vector3.BACK)
     var data:Dictionary=datasets[0];var grip_id=0;var nearest=INF
     for i in data.v.size():
@@ -106,7 +107,7 @@ func run():
     for phase in [.0,.25,.44,.65,1.0]:
      Motion.capture_frame(phase,piece,defender,capture)
      var visible_hand=sk.to_global(skin(data.mesh,data.surface,sk)[grip_id])
-     check(visible_hand.distance_to(capture.lance.to_global(Motion.GRIP))<.075,role+" hand stays on the rigid lance")
+     check(visible_hand.distance_to(capture.lance.to_global(capture.handle))<.075,role+" hand stays on the rigid lance")
     check(capture.contact_error<.025,role+" lance reaches the actual capture")
    defender.queue_free()
   var attacker=app._piece("R" if role==role.to_lower() else "r",28)

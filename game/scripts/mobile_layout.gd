@@ -4,27 +4,74 @@ var compact:=false
 var drawer:=false
 var bar:HBoxContainer
 var status:Label
+var capture_skip:Button
 var controls:Button
 var home_button:Button
+const Hud=preload("res://scripts/royal_hud.gd")
 func _ready():
- bar=HBoxContainer.new();bar.add_theme_constant_override("separation",6);app.game_ui.add_child(bar)
- for item in [["Home",app._show_home],["Controls",toggle],["Turn",app._flip],["−",zoom.bind(1.5)],["+",zoom.bind(-1.5)]]:
-  var button=app._button(item[0],item[1]);button.custom_minimum_size=Vector2(48,52);button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;button.add_theme_font_size_override("font_size",16);bar.add_child(button)
-  for state in ["normal","hover","pressed"]:
-   var style=button.get_theme_stylebox(state).duplicate();style.content_margin_left=8;style.content_margin_right=8;button.add_theme_stylebox_override(state,style)
-  if item[0]=="Controls":controls=button
-  if item[0]=="Home":home_button=button;home_button.icon=load("res://assets/ui/back.svg");home_button.tooltip_text="Home"
- status=app._label("",17,app.GOLD);status.add_theme_font_override("font",preload("res://scripts/bilingual_labels.gd").FONT);status.mouse_filter=Control.MOUSE_FILTER_IGNORE;status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;app.game_ui.add_child(status)
+ bar=HBoxContainer.new();bar.add_theme_constant_override("separation",4);app.game_ui.add_child(bar)
+ bar.draw.connect(Hud.rail.bind(bar));bar.sort_children.connect(bar.queue_redraw)
+ for item in [["Home","home",app._show_home],["Menu","menu",toggle],["Flip","flip",app._flip],["Zoom out","out",zoom.bind(1.5)],["Zoom in","in",zoom.bind(-1.5)]]:
+  var button=Button.new()
+  button.pressed.connect(item[2]);button.tooltip_text=item[0];button.accessibility_name=item[0]
+  button.custom_minimum_size=Vector2(48,52);button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  Hud.tool(button);button.draw.connect(Hud.match_icon.bind(button,item[1]));bar.add_child(button)
+  var caption=app._label(item[0],11,Hud.IVORY)
+  button.add_child(caption);caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+  caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE);caption.offset_top=-23;caption.offset_bottom=-5
+  if item[1]=="menu":controls=button
+  if item[1]=="home":home_button=button
+ status=app._label("",17,app.GOLD)
+ status.add_theme_font_override("font",preload("res://scripts/bilingual_labels.gd").FONT)
+ status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;status.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+ status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;status.draw.connect(Hud.turn_band.bind(status))
+ app.game_ui.add_child(status)
+ capture_skip=app._button("Skip animation",app._skip)
+ capture_skip.name="SkipCapture"
+ capture_skip.add_theme_stylebox_override("normal",Hud.surface(Hud.INK,Hud.GOLD))
+ capture_skip.add_theme_color_override("font_color",Hud.IVORY)
+ capture_skip.hide();app.game_ui.add_child(capture_skip)
  layout()
 func toggle():drawer=not drawer;layout()
 func zoom(amount:float):app._set_view(app.view_yaw,app.view_tilt,app.view_distance+amount)
 func rect(control:Control,position:Vector2,size:Vector2):
  control.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT);control.position=position;control.size=size
+func motion_caption()->String:
+ var move:Dictionary=app.last_move
+ if move.is_empty():return ""
+ var role:String=app.NAMES[str(move.piece).to_lower()].get_slice(" (",0)
+ var separator:=" × " if move.captured!="" else " → "
+ return role+"   "+app.Rules.square_name(move.from)+separator+app.Rules.square_name(move.to)
+
 func refresh():
  if not status:return
- status.text=("Saffron" if app.game.turn=="w" else "Royal Blue")+" to move"+(" · CHECK" if app.game.in_check() else "")
- if app.selected>=0 and app.game.board[app.selected]!="":status.text=app.NAMES[str(app.game.board[app.selected]).to_lower()]+" · "+app.Rules.square_name(app.selected)+" · Choose a square"
- if app.game.outcome()!="":status.text=app.game.outcome().replace("_"," ").capitalize()
+ # ChessRules commits before the first tween. During the move, read the
+ # moving side from the record and reveal the outcome only on landing.
+ var moving:bool=app.busy and not app.last_move.is_empty()
+ var match_active:bool=compact and not app.intro_active and not app.home_active and not is_instance_valid(app.training)
+ capture_skip.visible=match_active and not drawer and moving and app.last_move.captured!=""
+ bar.visible=match_active and not capture_skip.visible
+ status.visible=match_active
+ var saffron:bool=app.game.turn=="w"
+ var draw:=false
+ if moving:
+  saffron=app.Rules.side(app.last_move.piece)=="w"
+  status.text=motion_caption()
+ else:
+  var outcome:String=app.game.outcome()
+  if outcome=="checkmate":
+   saffron=not saffron
+   status.text=("Saffron" if saffron else "Emerald")+" wins · Checkmate"
+  elif outcome!="":
+   draw=true
+   var reason:String={"insufficient":"Insufficient material","fivefold":"Fivefold repetition","seventy_five_move":"75-move rule"}.get(outcome,outcome.capitalize())
+   status.text="Draw · "+reason
+  elif app.selected>=0 and app.game.board[app.selected]!="":
+   status.text=app.NAMES[str(app.game.board[app.selected]).to_lower()]+" · "+app.Rules.square_name(app.selected)+" · Choose a square"
+  else:
+   status.text=("Saffron" if saffron else "Emerald")+" to move"+(" · CHECK" if app.game.in_check() else "")
+ status.add_theme_color_override("font_color",Hud.IVORY if draw else (Color("ffbc68") if saffron else Hud.JADE))
+ status.queue_redraw()
 func layout():
  if not is_instance_valid(app.ui_side):return
  var size:Vector2=app.get_viewport().get_visible_rect().size
@@ -37,15 +84,16 @@ func layout():
    safe_bottom=maxf(0,physical.y-safe.end.y)*size.y/physical.y
  var portrait:=size.y>size.x
  app.camera.keep_aspect=Camera3D.KEEP_WIDTH if portrait and not app.home_active else Camera3D.KEEP_HEIGHT
- bar.visible=compact and not app.intro_active;status.visible=compact and not app.intro_active
  app.ui_top.visible=not compact;app.ui_bottom.visible=not compact
  app.ui_side.visible=not compact or drawer
  if compact:
-  rect(status,Vector2(16,14+safe_top),Vector2(size.x-32,40))
-  controls.text="Close" if drawer else ("Menu" if size.x<380 else "Controls")
-  home_button.text="" if size.x<380 else "Home"
-  home_button.icon=null if size.x>=380 else load("res://assets/ui/back.svg")
+  rect(status,Vector2(10,safe_top),Vector2(size.x-20,54))
+  status.add_theme_font_size_override("font_size",14 if size.x<380 or (app.online and app.online.enabled) else 17)
+  controls.get_child(0).text="Close" if drawer else "Menu"
+  controls.tooltip_text="Close controls" if drawer else "Game controls"
   rect(bar,Vector2(10,size.y-66-safe_bottom),Vector2(size.x-20,54))
+  var skip_width:=minf(size.x-20,206)
+  rect(capture_skip,Vector2((size.x-skip_width)*.5,size.y-65-safe_bottom),Vector2(skip_width,52))
   var sheet_width:float=size.x-20 if portrait else minf(460,size.x*.6)
   rect(app.ui_side,Vector2(size.x-sheet_width-10,58+safe_top),Vector2(sheet_width,size.y-134-safe_top-safe_bottom))
   if not app.home_active and not is_instance_valid(app.training):rect(app.board_container,Vector2(0,55+safe_top),Vector2(size.x,size.y-127-safe_top-safe_bottom))

@@ -4,3 +4,7 @@
 #install-card:not(.update-offer){right:64px;padding:0;border-color:#9b855455;background:#102326c9}
 #install-card:not(.update-offer) #install-message,#install-card:not(.update-offer) #install-later{display:none}
 #install-card:not(.update-offer) #install-now{width:42px;height:42px;padding:0;font-size:25px}
+
+/* Reserve the playable canvas for lessons and match controls. */
+body.on-battlefield #install-card:not(.update-offer){display:none}
+#install-card:not(.update-offer){top:max(10px,env(safe-area-inset-top));border-color:#92774a;background:#14322c}

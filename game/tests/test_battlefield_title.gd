@@ -6,9 +6,11 @@ func snap(name:String):
 func run():
  var app=load("res://scripts/main.gd").new();app.intro_enabled=false;app.academy.path="user://title-test.cfg";root.add_child(app);await process_frame
  app._show_home();var menu=app.home_menu
- for dimensions in [Vector2i(414,896),Vector2i(320,640),Vector2i(896,414),Vector2i(1280,800)]:
+ for dimensions in [Vector2i(414,896),Vector2i(320,640),Vector2i(568,320),Vector2i(896,414),Vector2i(1280,800)]:
   root.size=dimensions;await create_timer(.5).timeout
   assert(menu.hero_controls.position.y>=dimensions.y*.5)
+  assert(menu.hero_subtitle.get_global_rect().end.y+16<menu.hero_controls.position.y)
+  assert(not menu.settings.get_global_rect().intersects(menu.hero_title.get_global_rect()))
   for button in menu.action_buttons:
    assert(button.get_global_rect().end.x<=dimensions.x and button.get_global_rect().end.y<=dimensions.y)
   await snap(str(dimensions.x)+"x"+str(dimensions.y))

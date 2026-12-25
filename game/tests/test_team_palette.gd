@@ -24,7 +24,7 @@ func run():
   for i in 3:await process_frame
   await RenderingServer.frame_post_draw
   var actual=root.get_texture().get_image().get_pixel(128,128)
-  if swatch[2]:check(actual.b>actual.g*1.45 and actual.b>actual.r*1.8,"Green cloth must render royal blue: "+swatch[0]+" "+str(actual))
+  if swatch[2]:check(actual.g>actual.b*1.12 and actual.b>actual.r*1.2,"Green cloth must render emerald: "+swatch[0]+" "+str(actual))
   elif swatch[0]=="neutral steel":check(absf(actual.r-actual.g)<.015 and absf(actual.g-actual.b)<.015,"Do not tint neutral steel")
   else:check(actual.r>actual.g and actual.g>actual.b,"Preserve "+swatch[0])
   print("PALETTE ",swatch[0]," ",actual)

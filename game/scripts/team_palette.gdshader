@@ -11,8 +11,11 @@ void fragment() {
  // the old absolute threshold and staying olive under the camp lights.
  float chroma=green/max(.025,max(paint.r,max(paint.g,paint.b)));
  float mask=smoothstep(.025,.18,chroma);
- float blue_value=paint.g+.14*sqrt(max(0.0,paint.g))*(1.0-paint.g);
- vec3 royal=vec3(blue_value*.24,blue_value*.48,blue_value*1.55);
- ALBEDO=mix(paint.rgb,royal,mask);
- ROUGHNESS=surface_roughness;METALLIC=surface_metallic;
+ // Retain painted folds, including the lighter thread woven into the cloth.
+ float value=paint.g+.23*sqrt(max(0.0,paint.g))*(1.0-paint.g);
+ vec3 emerald=vec3(.14,1.14,.61)*value;
+ emerald=mix(emerald,paint.rgb,.14*smoothstep(.45,.95,value));
+ ALBEDO=mix(paint.rgb,emerald,mask);
+ ROUGHNESS=mix(surface_roughness,.72,mask);
+ METALLIC=surface_metallic*(1.0-.52*mask);
 }

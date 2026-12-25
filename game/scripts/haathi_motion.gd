@@ -203,6 +203,19 @@ static func held_reaction(victim: Node3D,strength: float) -> void:
 static func capture_frame(t: float,attacker: Node3D,victim: Node3D,state: Dictionary) -> void:
 	if not is_instance_valid(attacker) or not is_instance_valid(victim): return
 	var rig: Dictionary=state.rig; rest_pose(rig)
+	# Bracket the throw/stamp with an ear flare and a trailing tail flick.
+	# Stay off the head and trunk chain so the grip remains locked in space.
+	var beat:=.68 if state.infantry else .45
+	var brace:=smooth(t/beat)*(1.0-smooth((t-beat)/(1.0-beat)))
+	for ear in ["ear_l","ear_r"]:
+		if not rig.bones.has(ear):continue
+		var index:int=rig.bones[ear]
+		var rest:Transform3D=rig.skeleton.get_bone_rest(index)
+		var flare:=(.20*brace+.06*sin(TAU*t))*(1.0 if ear=="ear_l" else -1.0)
+		rig.skeleton.set_bone_pose_rotation(index,rest.basis.get_rotation_quaternion()*Quaternion(Vector3.UP,flare))
+	if rig.bones.has("tail"):
+		var rest:Transform3D=rig.skeleton.get_bone_rest(rig.bones.tail)
+		rig.skeleton.set_bone_pose_rotation(rig.bones.tail,rest.basis.get_rotation_quaternion()*Quaternion(Vector3.FORWARD,.29*sin(TAU*t)*sin(PI*t)))
 	if not state.infantry:
 		# A grounded front-foot stamp/shove for mounted or elephant defenders.
 		var feet=rest_feet(rig); var lift=sin(clampf(t/.45,0,1)*PI)*.13
@@ -240,7 +253,8 @@ static func capture_frame(t: float,attacker: Node3D,victim: Node3D,state: Dictio
 		var flight=minf(1.0,p/.82)
 		var landing: Vector3=state.victim_start+state.direction*.65
 		landing.y+=.025
-		victim.position=state.release_position.lerp(landing,flight)+Vector3.UP*sin(flight*PI)*.32
+		# Ballistic arc with constant downward acceleration after release.
+		victim.position=state.release_position.lerp(landing,flight)+Vector3.UP*(1.48*flight*(1.0-flight))
 		if p>.82: victim.position.y+=sin((p-.82)/.18*PI)*.025
 		victim.quaternion=Quaternion(state.direction.cross(Vector3.UP).normalized(),1.35*smooth(flight))*state.victim_rotation
 		held_reaction(victim,1.0)

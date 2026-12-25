@@ -10,6 +10,9 @@ var hero_subtitle:Label
 var hero_controls:VBoxContainer
 var veil:TextureRect
 var entrance:Tween
+var title_font:=FontVariation.new()
+var top_back:Button
+var home_wide:=false
 func reveal(target:Control):
  if entrance and entrance.is_running():entrance.kill()
  content.modulate.a=1.0
@@ -27,6 +30,9 @@ var academy_headers:Dictionary={}
 var academy_open:="Basics"
 func _ready():
  layer=12
+ visibility_changed.connect(sync_install_control)
+ title_font.base_font=preload("res://assets/fonts/Cinzel.ttf")
+ title_font.variation_opentype={"wght":700};title_font.variation_embolden=.85
  if OS.has_feature("web"):reduced_motion=bool(JavaScriptBridge.eval("window.matchMedia('(prefers-reduced-motion: reduce)').matches"))
  var root:=Control.new();root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);add_child(root)
  veil=TextureRect.new();veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);root.add_child(veil)
@@ -38,20 +44,42 @@ func _ready():
  for state in ["normal","hover","pressed"]:
   var style=settings.get_theme_stylebox(state).duplicate();style.content_margin_left=6;style.content_margin_right=6;style.content_margin_top=6;style.content_margin_bottom=6;settings.add_theme_stylebox_override(state,style)
  root.add_child(settings)
+ top_back=app._button("",go_back);top_back.tooltip_text="Back"
+ top_back.icon=load("res://assets/ui/back.svg");top_back.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ top_back.add_theme_constant_override("icon_max_width",21);top_back.custom_minimum_size=Vector2(44,44)
+ for state in ["normal","hover","pressed"]:top_back.add_theme_stylebox_override(state,settings.get_theme_stylebox(state))
+ root.add_child(top_back)
+ var rail=scroll.get_v_scroll_bar()
+ var channel=StyleBoxFlat.new();channel.bg_color=Color("1d32293d");channel.content_margin_left=2;channel.content_margin_right=2
+ rail.add_theme_stylebox_override("scroll",channel)
+ for state in ["grabber","grabber_highlight","grabber_pressed"]:
+  var handle=channel.duplicate();handle.bg_color=Color("c5a161ad");handle.set_corner_radius_all(2);rail.add_theme_stylebox_override(state,handle)
  get_viewport().size_changed.connect(layout);layout();show_home()
+func sync_install_control():
+ if OS.has_feature("web"):
+  var in_game:=not visible or screen!="home"
+  JavaScriptBridge.eval("document.body.classList.toggle('on-battlefield',"+str(in_game)+")")
+func go_back():
+ if screen=="computer":show_play()
+ else:show_home()
 func layout():
  if is_instance_valid(hero):layout_hero()
  var size:=get_viewport().get_visible_rect().size
  var narrow:=size.x<600
  for action_button in action_buttons:
-  if is_instance_valid(action_button) and screen!="home":action_button.custom_minimum_size.y=(76 if size.x<380 else 72) if screen=="home" else (110 if size.x<380 else 88)
+  if is_instance_valid(action_button) and action_button.has_meta("action_tile"):action_button.custom_minimum_size.y=104 if size.x<380 else 88
  if is_instance_valid(settings):settings.position=Vector2(size.x-56,10)
- scroll.position=Vector2(24 if narrow else size.x*.055, size.y*.12 if narrow and screen=="home" else (size.y*.07 if narrow else size.y*.065))
- scroll.size=Vector2(size.x-48 if narrow else minf(490,size.x*.60),maxf(100,size.y-scroll.position.y-20))
+ top_back.visible=screen!="home";top_back.position=Vector2(12,10)
+ var gradient=veil.texture.gradient
+ gradient.set_color(1,Color(.02,.06,.055,.87 if narrow else .74))
+ gradient.set_color(2,Color(.02,.06,.055,.66 if narrow else .02))
+ scroll.position=Vector2(16 if narrow else size.x*.055, maxf(62,size.y*.075))
+ scroll.size=Vector2(size.x-32 if narrow else minf(490,size.x*.60),maxf(100,size.y-scroll.position.y-20))
  content.add_theme_constant_override("separation",10 if size.y<700 else 14)
  for title in titles:
-  if is_instance_valid(title):title.add_theme_font_size_override("font_size",38 if narrow and screen=="home" else (30 if narrow else 40))
+  if is_instance_valid(title):title.add_theme_font_size_override("font_size",(25 if size.x<375 else 30) if narrow else 36)
 func clear():
+ sync_install_control()
  titles.clear();action_buttons.clear();academy_groups.clear();academy_headers.clear();scroll.scroll_vertical=0
  if is_instance_valid(hero):hero.hide()
  scroll.show();veil.show()
@@ -61,11 +89,11 @@ func text(value:String,size:int=18):
  var label=preload("res://scripts/bilingual_labels.gd").label(value,size) if value.contains(" (") else app._label(value,size,app.LIGHT);label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
  if size>=32:
   titles.append(label)
-  var font:=preload("res://assets/fonts/Cinzel.ttf");label.add_theme_font_override("font",font);label.add_theme_color_override("font_color",app.GOLD)
+  var font:=title_font;label.add_theme_font_override("font",font);label.add_theme_color_override("font_color",app.GOLD)
  content.add_child(label);layout()
 func button(label:String,callback:Callable,icon_name:String=""):
  if icon_name=="":
-  icon_name="back" if label=="Back" else ("tactics" if label.begins_with("Pins") else ("opening" if label.begins_with("Openings") else "basics"))
+  icon_name="basics"
  var b=app._button(label,callback);b.alignment=HORIZONTAL_ALIGNMENT_LEFT;b.custom_minimum_size.y=54;b.add_theme_font_size_override("font_size",17)
  b.icon=load("res://assets/ui/"+icon_name+".svg");b.add_theme_constant_override("h_separation",20);b.add_theme_constant_override("icon_max_width",30)
  b.add_theme_stylebox_override("normal",StyleBoxEmpty.new());b.add_theme_color_override("font_color",app.LIGHT);b.add_theme_color_override("font_hover_color",app.GOLD);content.add_child(b)
@@ -74,11 +102,14 @@ func show_home():
  if is_instance_valid(hero):hero.queue_free()
  hero=Control.new();hero.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);get_child(0).add_child(hero);hero.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var shade=TextureRect.new();shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);shade.mouse_filter=Control.MOUSE_FILTER_IGNORE;hero.add_child(shade)
- var g=Gradient.new();g.set_color(0,Color(.015,.02,.018,.8));g.set_color(1,Color(.01,.018,.016,.96));g.add_point(.25,Color(.01,.02,.018,.02));g.add_point(.67,Color(.01,.02,.018,0));g.add_point(.82,Color(.01,.02,.018,.6))
+ var g=Gradient.new();g.set_color(0,Color(.012,.027,.025,.95));g.set_color(1,Color(.01,.018,.016,.96));g.add_point(.17,Color(.01,.03,.026,.64));g.add_point(.30,Color(.01,.02,.018,0));g.add_point(.67,Color(.01,.02,.018,0));g.add_point(.82,Color(.01,.02,.018,.6))
  var tex=GradientTexture2D.new();tex.gradient=g;tex.fill_from=Vector2(.5,0);tex.fill_to=Vector2(.5,1);shade.texture=tex
- hero_title=app._label("SHATRANJ",48,Color("f4d78c"));hero_title.add_theme_font_override("font",preload("res://assets/fonts/Cinzel.ttf"));hero_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
- hero_title.add_theme_color_override("font_shadow_color",Color("21190c"));hero_title.add_theme_constant_override("shadow_offset_y",3);hero_title.add_theme_constant_override("outline_size",1);hero.add_child(hero_title)
+ hero_title=app._label("SHATRANJ",48,Color("f4d78c"));hero_title.add_theme_font_override("font",title_font);hero_title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER;hero_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ hero_title.add_theme_color_override("font_shadow_color",Color("21190c"));hero_title.add_theme_constant_override("shadow_offset_y",3);hero_title.add_theme_constant_override("outline_size",2);hero_title.add_theme_color_override("font_outline_color",Color("38200e"));hero.add_child(hero_title)
  hero_subtitle=app._label("THE ROYAL BATTLEFIELD",15,Color("e3c991"));hero_subtitle.add_theme_font_override("font",preload("res://assets/fonts/Cinzel.ttf"));hero_subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;hero.add_child(hero_subtitle)
+ hero_subtitle.add_theme_color_override("font_shadow_color",Color.BLACK)
+ hero_subtitle.add_theme_constant_override("shadow_offset_y",2)
+ hero_subtitle.draw.connect(draw_filigree)
  hero_controls=VBoxContainer.new();hero_controls.add_theme_constant_override("separation",12);hero.add_child(hero_controls)
  var learn=royal_button("LEARN CHESS",show_learn,"res://assets/icons/k.svg",true);hero_controls.add_child(learn)
  var row=HBoxContainer.new();row.add_theme_constant_override("separation",12);hero_controls.add_child(row)
@@ -89,41 +120,76 @@ func show_home():
  layout()
 func royal_button(caption:String,callback:Callable,icon:String,primary:=false)->Button:
  var b=preload("res://scripts/royal_menu_button.gd").new();b.caption=caption;b.primary=primary;b.progress_count=app.academy.completed.size();b.emblem=load(icon);b.custom_minimum_size.y=94 if primary else 64;b.size_flags_horizontal=Control.SIZE_EXPAND_FILL;b.tooltip_text="Choose a lesson or continue learning" if primary else caption.capitalize();b.pressed.connect(callback);action_buttons.append(b);return b
+func draw_filigree():
+ var middle=Vector2(hero_subtitle.size.x*.5,hero_subtitle.size.y+8)
+ var length=minf(hero_subtitle.size.x*.33,150)
+ var gold=Color("f3c876")
+ for side in [-1,1]:
+  var start=middle+Vector2(12*side,0)
+  var end=middle+Vector2(length*side,0)
+  hero_subtitle.draw_polyline_colors([start,end],[gold,Color(gold,0)],1.4,true)
+  hero_subtitle.draw_circle(start,1.8,gold)
+ for i in 8:
+  var axis=Vector2.from_angle(TAU*i/8)
+  var wing=axis.orthogonal()*2.4
+  hero_subtitle.draw_colored_polygon([middle,middle+axis*4-wing,middle+axis*(8 if i%2==0 else 6),middle+axis*4+wing],gold)
+ hero_subtitle.draw_circle(middle,2.6,Color("125542"))
+
 func layout_hero():
  if not is_instance_valid(hero_title):return
  var size=get_viewport().get_visible_rect().size
- var landscape=size.x>size.y*1.2
- var width=minf(size.x-32,560)
- var title_y=40.0 if size.y<700 else size.y*.08
- hero_title.position=Vector2(16,title_y);hero_title.size=Vector2(size.x-32,64);hero_title.add_theme_font_size_override("font_size",clampi(int(size.x*.105),30,64))
- hero_subtitle.position=Vector2(16,title_y+65);hero_subtitle.size=Vector2(size.x-32,25);hero_subtitle.add_theme_font_size_override("font_size",12 if size.x<380 else 16)
- if landscape:
-  width=minf(size.x*.48,520)
-  hero_title.position=Vector2(20,38);hero_title.size.x=size.x*.48;hero_title.add_theme_font_size_override("font_size",40)
-  hero_subtitle.position=Vector2(20,98);hero_subtitle.size.x=size.x*.48
- hero_controls.position=Vector2((size.x-width)*.5,size.y-194)
- if landscape:hero_controls.position.x=24
- hero_controls.size=Vector2(width,170)
+ home_wide=size.x>size.y*1.2
+ var short_view=size.y<430
+ var width=minf(size.x-28,540)
+ if home_wide:width=clampf(size.x*.46,280,490)
+ var center=width*.5+clampf(size.x*.055,15,98) if home_wide else size.x*.5
+ var title_y=clampf(size.y*.115,12,120) if home_wide else maxf(64,size.y*.078)
+ var font_size=clampi(int(width*.143),30,68)
+ if short_view:font_size=mini(font_size,40);title_y=19
+ hero_title.add_theme_font_size_override("font_size",font_size)
+ hero_title.position=Vector2(center-width*.5,title_y);hero_title.size=Vector2(width,font_size*1.27)
+ hero_subtitle.add_theme_font_size_override("font_size",clampi(int(width*.044),12,17))
+ hero_subtitle.position=Vector2(center-width*.5,title_y+hero_title.size.y-2);hero_subtitle.size=Vector2(width,23)
+ hero_subtitle.queue_redraw()
+ var height=139 if short_view else (155 if size.y<665 else 170)
+ var gap=7 if short_view else 10
+ hero_controls.add_theme_constant_override("separation",gap)
+ var first=76 if short_view else (86 if height<170 else 94)
+ hero_controls.get_child(0).custom_minimum_size.y=first
+ var row=hero_controls.get_child(1)
+ row.add_theme_constant_override("separation",gap)
+ for item in row.get_children():item.custom_minimum_size.y=height-first-gap
+ var baseline=size.y-clampf(size.y*.04,12,40)
+ if home_wide and size.y>550:baseline=size.y*.81
+ hero_controls.position=Vector2(center-width*.5,baseline-height)
+ hero_controls.size=Vector2(width,height)
+
 func _process(delta:float):
- if not app.home_active or screen!="home" or not visible or reduced_motion:return
- drift+=delta
- var offset=Vector3(sin(drift*.12)*.65,sin(drift*.09)*.18,cos(drift*.12)*.25)
- app.camera.position=app.board_camera+offset
- app.camera.look_at(app.board_look+Vector3(0,.2,0))
+ if not app.home_active or not visible:return
+ if not reduced_motion:drift+=minf(.06,delta)
+ # The orbit and lens shift are confined to the title backdrop.
+ var from_center=app.board_camera-app.board_look
+ var orbit=from_center.rotated(Vector3.UP,.13*sin(drift*.16))
+ var eye=app.board_look+orbit*(.83 if home_wide else 1.0)
+ var pan=Vector3(orbit.z,0,-orbit.x).normalized()*(-clampf(4.2*get_viewport().get_visible_rect().size.aspect()/1.9,2.8,5) if home_wide else 0.0)
+ app.camera.position=eye+pan+Vector3.UP*.27*sin(drift*.19)
+ app.camera.look_at(app.board_look+pan+Vector3.UP*.27)
+
 func action(title:String,subtitle:String,callback:Callable,icon:String,primary:=false):
  var b=app._button("",callback);b.custom_minimum_size.y=110 if get_viewport().get_visible_rect().size.x<380 else 88;b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
  b.add_theme_stylebox_override("normal",app._style(Color("23483ee8") if primary else Color("102326a0"),app.GOLD if primary else Color("4a5b50"),8))
  var row=HBoxContainer.new();row.mouse_filter=Control.MOUSE_FILTER_IGNORE;row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);row.offset_left=16;row.offset_right=-12;row.offset_top=10;row.offset_bottom=-10;b.add_child(row);row.add_theme_constant_override("separation",14)
  var image=TextureRect.new();image.texture=load("res://assets/icons/"+icon.trim_prefix("piece:")+".svg" if icon.begins_with("piece:") else "res://assets/ui/"+icon+".svg");image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;image.custom_minimum_size=Vector2(28,28);image.mouse_filter=Control.MOUSE_FILTER_IGNORE;row.add_child(image)
  var words=VBoxContainer.new();words.size_flags_horizontal=Control.SIZE_EXPAND_FILL;words.mouse_filter=Control.MOUSE_FILTER_IGNORE;row.add_child(words)
- for item in [[title,21],[subtitle,13]]:
+ words.alignment=BoxContainer.ALIGNMENT_CENTER
+ for item in [[title,21],[subtitle,14]]:
   var label:Control
   if item[1]==21:
    label=preload("res://scripts/bilingual_labels.gd").label(item[0],21)
   else:
    label=app._label(item[0],item[1],app.LIGHT);label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
   label.mouse_filter=Control.MOUSE_FILTER_IGNORE;words.add_child(label)
- content.add_child(b);action_buttons.append(b);layout();return b
+ b.set_meta("action_tile",true);content.add_child(b);action_buttons.append(b);layout();return b
 func continue_learning():
  var index:int=app.academy.next_lesson()
  app._begin_training("study" if index>=16 else "safety" if index>=10 else ("basics" if index<6 else "tactics"),index)
@@ -138,10 +204,9 @@ func show_learn():
   resume.tooltip_text=preload("res://scripts/chess_lessons.gd").LESSONS[next].title
  academy_section("Basics","How pieces move",[0,1,2,3,4,5],"basics")
  academy_section("Know your army","Piece values and game stages",[16,17],"basics")
- academy_section("Intermediate","Special moves, tactics and checkmate",[6,7,8,9],"tactics")
+ academy_section("Intermediate","Castling, tactics and mate",[6,7,8,9],"tactics")
  academy_section("Stop Losing Pieces","Five lessons + challenge",[10,11,12,13,14,15],"tactics")
- academy_section("Advanced","Strategy and endgames",[],"opening")
- button("Back",show_home)
+ academy_section("Advanced","Strategy & endgames",[],"opening")
  layout()
 func academy_row(caption:String,callback:Callable,icon:String,parent:VBoxContainer)->Button:
  var row=Button.new();row.text=caption;row.alignment=HORIZONTAL_ALIGNMENT_LEFT
@@ -151,14 +216,23 @@ func academy_row(caption:String,callback:Callable,icon:String,parent:VBoxContain
  row.add_theme_constant_override("icon_max_width",22);row.add_theme_constant_override("h_separation",12)
  row.add_theme_font_override("font",preload("res://scripts/bilingual_labels.gd").FONT)
  row.add_theme_font_size_override("font_size",16)
+ row.add_theme_color_override("icon_normal_color",Color("f0ce88"));row.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
  for state in ["normal","hover","pressed","focus"]:
   var style=StyleBoxFlat.new();style.bg_color=Color("285046ee") if state!="normal" else Color("102623c9")
   style.border_color=app.GOLD if state!="normal" else Color("947545")
-  style.border_width_left=3 if icon=="learn" else 1
-  style.content_margin_left=10;style.content_margin_right=10;style.content_margin_top=6;style.content_margin_bottom=6
-  style.set_corner_radius_all(6);row.add_theme_stylebox_override(state,style)
+  if icon=="learn":
+   style.bg_color=Color("275f4a") if state=="normal" else Color("39785d")
+   style.set_border_width_all(1);style.border_width_left=4
+  elif icon.begins_with("piece:"):
+   style.bg_color=Color("0b1c1ae0") if state=="normal" else Color("254637")
+   style.border_width_bottom=1;style.border_color=Color("ab93613d")
+  else:
+   style.border_width_top=1;style.border_color=Color("b19155a6")
+   if state=="normal":style.bg_color=Color("1c3832ee")
+  style.content_margin_left=19 if icon.begins_with("piece:") else 10;style.content_margin_right=10;style.content_margin_top=6;style.content_margin_bottom=6
+  style.set_corner_radius_all(0 if icon.begins_with("piece:") else 5);row.add_theme_stylebox_override(state,style)
  row.add_theme_color_override("font_color",app.LIGHT);row.add_theme_color_override("font_hover_color",app.GOLD)
- row.pressed.connect(callback);parent.add_child(row);return row
+ row.pressed.connect(callback);parent.add_child(row);action_buttons.append(row);return row
 func academy_section(title:String,subtitle:String,indices:Array,icon:String):
  var group=VBoxContainer.new();group.add_theme_constant_override("separation",0);content.add_child(group)
  var header=academy_row(title,func():toggle_academy(title),icon,group)
@@ -167,7 +241,7 @@ func academy_section(title:String,subtitle:String,indices:Array,icon:String):
  var line=HBoxContainer.new();line.mouse_filter=Control.MOUSE_FILTER_IGNORE;line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  line.offset_left=10;line.offset_right=-10;line.offset_top=8;line.offset_bottom=-8;header.add_child(line)
  var words=VBoxContainer.new();words.mouse_filter=Control.MOUSE_FILTER_IGNORE;words.size_flags_horizontal=Control.SIZE_EXPAND_FILL;line.add_child(words)
- var name_label=app._label(title,20,app.LIGHT);name_label.mouse_filter=Control.MOUSE_FILTER_IGNORE;words.add_child(name_label)
+ var name_label=app._label(title,18,Color("ffe6ab"));name_label.mouse_filter=Control.MOUSE_FILTER_IGNORE;words.add_child(name_label)
  var detail=app._label(subtitle+(" · Coming later" if indices.is_empty() else " · "+str(app.academy.count(indices))+"/"+str(indices.size())),12,Color("acbbb5"))
  detail.clip_text=true;detail.mouse_filter=Control.MOUSE_FILTER_IGNORE;words.add_child(detail)
  var arrow=app._label("−" if title==academy_open else "+",24,app.GOLD);arrow.mouse_filter=Control.MOUSE_FILTER_IGNORE;line.add_child(arrow)
@@ -206,7 +280,6 @@ func show_challenges():
  screen="challenges";clear();text("Tactical challenges",38);text("Keep your king safe. Find the double attack.",17)
  action("Break the pin","Free your Haathi without exposing your Raja",func():app._begin_training("tactics",7),"tactics")
  action("Find the fork","Attack two targets with your Ghoda",func():app._begin_training("tactics",8),"tactics")
- text("Guided challenges · more positions coming later",13);button("Back",show_home)
 func show_progress():
  screen="progress";clear();text("Your academy record",38)
  text(str(app.academy.xp())+" XP · "+str(app.academy.completed.size())+" of "+str(app.academy.lesson_count())+" exercises",22)
@@ -218,36 +291,43 @@ func show_progress():
   text(("Earned · " if item[1] else "Not yet · ")+item[0],15)
  text("Saved on this device/browser. Replaying a lesson does not duplicate XP. Clearing app data removes this record.",12)
  action("Review lessons" if app.academy.completed.size()==app.academy.lesson_count() else "Continue Learning","Return to your training ground",continue_learning,"learn",true)
- button("Back",show_home)
 func show_openings():show_learn()
 func open_lessons(_category:String):show_learn()
 
 
 func show_play():
- screen="play";clear();text("Enter the battlefield",38)
+ screen="play";clear();text("Play Chess",38)
  if OS.has_feature("web"):action("Play with friends","Direct invitations · private room codes",func():confirm_start(app.online.open_lobby),"swords",true)
  action("Play Computer","Choose your army and difficulty",show_computer,"play",true)
  action("Local two-player","Share this screen with a friend",func():confirm_start(app._start_local),"basics")
  if not app.game.history.is_empty():button("Continue battle",app._home_play,"play")
- button("Back",show_home)
 func confirm_start(start:Callable):
  if app.game.history.is_empty():start.call();return
  var dialog:=ConfirmationDialog.new();dialog.dialog_text="Start a new battle? This replaces your current match."
  dialog.confirmed.connect(start);dialog.confirmed.connect(dialog.queue_free);dialog.canceled.connect(dialog.queue_free);add_child(dialog);dialog.popup_centered()
+func army_picker()->OptionButton:
+ var choice:=OptionButton.new()
+ for state in ["normal","hover","pressed","focus"]:
+  var frame=app._style(Color("102923") if state=="normal" else Color("20473a"),Color("947545"))
+  frame.content_margin_top=7;frame.content_margin_bottom=7
+  choice.add_theme_stylebox_override(state,frame)
+ choice.add_theme_color_override("font_color",Color("fff1cf"))
+ choice.get_popup().add_theme_constant_override("v_separation",16)
+ choice.get_popup().add_theme_stylebox_override("panel",app._style(Color("102923"),Color("ad905c")))
+ return choice
 func show_computer():
  screen="computer";clear();text("Play Computer",38);text("Command your army against Stockfish.",17)
  if not OS.has_feature("web"):
   text("Available on our browser app for phones and computers.",16)
-  button("Open browser game",func():OS.shell_open("https://invincy.github.io/shatranj/"),"play");button("Back",show_play);return
+  button("Open browser game",func():OS.shell_open("https://invincy.github.io/shatranj/"),"play");return
  text("Difficulty",18)
- var difficulty:=OptionButton.new();difficulty.custom_minimum_size.y=48;difficulty.add_theme_font_size_override("font_size",20)
+ var difficulty:=army_picker();difficulty.custom_minimum_size.y=48;difficulty.add_theme_font_size_override("font_size",20)
  for n in range(1,11):difficulty.add_item("Level "+str(n)+(" · Gentle" if n==1 else (" · Strongest" if n==10 else "")))
  difficulty.select(app.computer.level-1);content.add_child(difficulty)
  text("Your army",18)
- var side:=OptionButton.new();side.custom_minimum_size.y=48;side.add_theme_font_size_override("font_size",18)
- side.add_item("Saffron · White · moves first");side.add_item("Royal Blue · Black · moves second");content.add_child(side)
+ var side:=army_picker();side.custom_minimum_size.y=48;side.add_theme_font_size_override("font_size",18)
+ side.add_item("Saffron · White · first");side.add_item("Emerald · Black · second");content.add_child(side)
  side.select(0 if app.computer.human_side=="w" else 1)
  text("Levels 1–10 adjust strength and thinking time. These are not Elo ratings. Undo returns to your turn.",14)
  action("Begin battle","Your pieces, the same cinematic battlefield",func():confirm_start(func():app._start_computer(difficulty.selected+1,"w" if side.selected==0 else "b")),"play",true)
  button("Stockfish credits",func():OS.shell_open("https://invincy.github.io/shatranj/stockfish/credits.html"),"settings")
- button("Back",show_play)

@@ -202,7 +202,7 @@ func _start_intro() -> void:
 	if not await _intro_shot(serial,Vector3(3.8,2.8,.0),Vector3(2.5,.95,3.1),1.5,"The line holds","Armoured riders and spear soldiers stand ready.",65): return
 	for square in [59,60]:
 		if pieces.has(square): _animate(pieces[square],"victory",.9)
-	if not await _intro_shot(serial,Vector3(5.8,5.5,-.5),Vector3(0,.8,-2.9),1.4,"A worthy rival","Across the board, the Royal Blue army awaits.",82): return
+	if not await _intro_shot(serial,Vector3(5.8,5.5,-.5),Vector3(0,.8,-2.9),1.4,"A worthy rival","Across the board, the Emerald army awaits.",82): return
 	if not await _intro_shot(serial,board_camera,board_look,1.2,"The battlefield is yours","The pieces are ready. Your first move writes the story.",100): return
 	_end_intro()
 
@@ -362,7 +362,7 @@ func _build_world() -> void:
 	# A soft fill reaches characters only, keeping the battlefield contrast intact.
 	var piece_fill=DirectionalLight3D.new();piece_fill.name="PieceFill";piece_fill.rotation_degrees=Vector3(-28,145,0);piece_fill.light_energy=.32;piece_fill.light_color=Color("dce8f1");piece_fill.light_cull_mask=2;piece_fill.shadow_enabled=false;world.add_child(piece_fill)
 	var board_key:=DirectionalLight3D.new();board_key.name="BoardKey";board_key.rotation_degrees=Vector3(-58,-28,0);board_key.light_color=Color("fff0d8");board_key.light_energy=.24;board_key.light_cull_mask=4;board_key.shadow_enabled=true;board_key.shadow_opacity=.42;board_key.directional_shadow_max_distance=20;world.add_child(board_key)
-	var rim=DirectionalLight3D.new();rim.name="BoardRim";rim.rotation_degrees=Vector3(-22,145,0);rim.light_color=Color("bdd6ed");rim.light_energy=.13;rim.light_cull_mask=2;world.add_child(rim)
+	var rim=DirectionalLight3D.new();rim.name="BoardRim";rim.rotation_degrees=Vector3(-18,52,0);rim.light_color=Color("ffe2aa");rim.light_energy=.24;rim.light_cull_mask=2;world.add_child(rim)
 	_box(world,Vector3(200,.10,200),Vector3(0,-.86,0),_mat(Color("101116")))
 	court=COURT.build(world)
 	battlefield=preload("res://scripts/battlefield.gd").build(world); battlefield.visible=false
@@ -478,14 +478,43 @@ func _travel(tween: Tween, node: Node3D, target: Vector3, duration: float) -> vo
 		var board_target:Vector3=node.get_meta("knight_board_target",target)
 		if node.has_meta("knight_board_target"):node.remove_meta("knight_board_target")
 		var state=KnightMotion.travel_state(node,target,board_target,2.0,2.2)
-		tween.tween_method(KnightMotion.travel_frame.bind(node,state),0.0,state.duration,state.duration)
+		tween.tween_method(_jump_frame.bind(node,state),0.0,state.duration,state.duration)
 		return
 	var heading=target-node.position
 	var yaw=node.rotation.y+wrapf(atan2(heading.x,heading.z)-node.rotation.y,-PI,PI)
-	# The entire sculpture and pedestal move together, with no gait or jump.
+	# Keep the base planted. The escort moves in an arc behind the king rather
+	# than clipping through him. Heavy pieces accelerate and brake separately.
 	node.set_meta("motion_phase","sliding")
-	tween.tween_property(node,"position",target,duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var role:=str(node.get_meta("piece","")).to_lower()
+	var escort:bool=role=="r" and last_move.get("castle",false) and target.is_equal_approx(_square_pos(last_move.rook_to))
+	var state:={"start":node.position,"target":target,"heavy":role=="r","escort":escort,"dust_step":0}
+	tween.tween_method(_slide_frame.bind(node,state),0.0,1.0,duration)
 	tween.parallel().tween_property(node,"rotation:y",yaw,minf(duration,.22)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+func _jump_frame(elapsed:float,node:Node3D,state:Dictionary)->void:
+	KnightMotion.travel_frame(elapsed,node,state)
+	if state.footfalls>0 and not state.get("landed",false):
+		state.landed=true
+		sound.play("hoof")
+		_dust_burst(node.position,false)
+
+func _slide_frame(t:float,node:Node3D,state:Dictionary)->void:
+	var start:Vector3=state.start
+	var target:Vector3=state.target
+	var distance:=start.distance_to(target)
+	var charging:bool=state.heavy and distance>1.5
+	var progress:=HaathiMotion.charge_progress(t) if charging else HaathiMotion.smooth(t)
+	node.position=start.lerp(target,progress)
+	if state.escort:
+		node.position.z+=signf(start.z)*.90*sin(PI*progress)
+	elif charging:
+		var step:=int(distance*progress)
+		if step>state.dust_step and progress<.96:
+			state.dust_step=step
+			_dust_burst(node.position,false)
+	if t>=1:
+		node.position=target
+		node.set_meta("motion_phase","standing")
 
 func _travel_frame(elapsed: float,node: Node3D,state: Dictionary,frame: Callable) -> void:
 	frame.call(elapsed,node,state)
@@ -536,7 +565,13 @@ func _royal_aim_turn(p: float,node: Node3D,yaw: float,angle: float) -> void:
 		node.set_meta("turn_sound_step",count);sound.play("foot")
 
 func _travel_time(node: Node3D, target: Vector3, _quick: float) -> float:
-	return clampf(node.position.distance_to(target)/5.0,.16,.75)
+	var distance:=node.position.distance_to(target)
+	if _tutorial_demo():return clampf(distance/5.0,.16,.75)
+	# A full square must read even on a phone. Short capture follow-throughs
+	# stay brisk, including the queen's advance after releasing an arrow.
+	if node.get_meta("post_shot_advance",false):return clampf(.19+distance*.091,.30,.78)
+	var weight:=1.12 if str(node.get_meta("piece","")).to_lower() in ["k","r"] else 1.0
+	return clampf((.15+.24*sqrt(distance))*weight,.20,1.02)
 
 func _recolor(node: Node, black: bool, role: String) -> void:
 	if node is MeshInstance3D:
@@ -578,26 +613,26 @@ func _recolor(node: Node, black: bool, role: String) -> void:
 	for child in node.get_children(): _recolor(child,black,role)
 
 var court_materials: Dictionary = {}
-func _light_court_meshes(node: Node,blue := false) -> void:
+func _light_court_meshes(node: Node,emerald := false) -> void:
 	if node is MeshInstance3D:
 		node.layers=3
 		for surface in node.mesh.get_surface_count():
 			var original=node.get_active_material(surface)
 			if not original is StandardMaterial3D:continue
-			var key=str(original.get_instance_id())+":"+str(blue)
+			var key=str(original.get_instance_id())+":"+str(emerald)
 			if not court_materials.has(key):
 				var material=original.duplicate() as StandardMaterial3D
 				# Painted cloth and skin reflect light; they must not glow in shadow.
 				material.emission_enabled=false
 				material.albedo_color*=Color(.92,.92,.92,1.0)
-				if blue and original.albedo_texture:
+				if emerald and original.albedo_texture:
 					var painted=ShaderMaterial.new();painted.shader=preload("res://scripts/team_palette.gdshader")
 					painted.set_shader_parameter("source_map",original.albedo_texture);painted.set_shader_parameter("source_tint",material.albedo_color)
 					painted.set_shader_parameter("surface_roughness",original.roughness);painted.set_shader_parameter("surface_metallic",original.metallic)
 					court_materials[key]=painted
 				else:court_materials[key]=material
 			node.set_surface_override_material(surface,court_materials[key])
-	for child in node.get_children(): _light_court_meshes(child,blue)
+	for child in node.get_children(): _light_court_meshes(child,emerald)
 
 func _piece(p: String, square: int) -> Node3D:
 	var root:=Node3D.new(); world.add_child(root); root.position=_square_pos(square)
@@ -635,6 +670,7 @@ func _piece(p: String, square: int) -> Node3D:
 		var arrow=preload("res://scripts/queen_arrow.gd").new();arrow.name="QueenArrow";root.add_child(arrow)
 	elif role=="oont":
 		var attachment=preload("res://scripts/court_lance.gd").new();attachment.name="LanceAttachment";root.add_child(attachment)
+	if root.has_meta("model_variant"):preload("res://scripts/court_detail.gd").apply(root,role,Rules.side(p)=="b")
 	_freeze_piece(root)
 	return root
 
@@ -647,7 +683,7 @@ func _sync_pieces() -> void:
 	_clear_markers()
 	if not last_move.is_empty():
 		_marker(last_move.from,Color("9c8e46"),false)
-		_marker(last_move.to,Color("9c8e46"),false)
+		if not is_instance_valid(training):markers.append(preload("res://scripts/board_presentation.gd").landing(world,_square_pos(last_move.to)))
 	if game.in_check():
 		var king=game.board.find("K" if game.turn=="w" else "k")
 		_marker(king,Color("df7959"),false)
@@ -755,34 +791,34 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 		skip_button.visible=true
 		var archer=str(record.piece).to_lower()=="q"
 		var mounted=str(record.piece).to_lower() in ["n","b"]
-		var reach=.60 if str(record.piece).to_lower()=="p" else (1.0 if str(record.piece).to_lower()=="r" else (.82 if str(record.piece).to_lower()=="k" else .90))
-		if str(record.piece).to_lower()=="r" and str(record.captured).to_lower() in ["r","n","b"]:reach=1.45
-		var staging=attacker.position if archer else destination-direction.normalized()*reach
-		if str(record.piece).to_lower()=="b": staging=MountedMotion.staging(attacker,victim,direction.normalized())
-		if str(record.piece).to_lower()=="p": staging=InfantryCapture.staging(attacker,victim,direction.normalized())
-		if str(record.piece).to_lower()=="n":
-			var last_leg=Vector3(0,0,signf(direction.z)) if absf(direction.x)>absf(direction.z) else Vector3(signf(direction.x),0,0)
-			staging=destination-last_leg*.65
+		var role:=str(record.piece).to_lower()
+		var aim:=(victim.position-attacker.position).normalized()
+		var staging:=attacker.position
+		if role=="n":
+			aim=Vector3(0,0,signf(direction.z)) if absf(direction.x)>absf(direction.z) else Vector3(signf(direction.x),0,0)
 			attacker.set_meta("knight_board_target",destination)
-		var strike_staging=staging
+		if mounted:staging=MountedMotion.staging(attacker,victim,aim)
+		elif role in ["p","k"]:staging=InfantryCapture.staging(attacker,victim,aim)
+		elif role=="r":
+			var reach:=1.45 if str(record.captured).to_lower() in ["r","n","b"] else 1.0
+			staging=victim.position-aim*reach
+		var travel_time:=_travel_time(attacker,staging,.50)
 		active_tween=_presentation_tween().set_parallel(true)
-		if not archer: _travel(active_tween,attacker,staging,_travel_time(attacker,staging,.50))
+		if not archer: _travel(active_tween,attacker,staging,travel_time)
 		else:
 			var angle=wrapf(atan2(direction.x,direction.z)-attacker.rotation.y,-PI,PI)
 			active_tween.tween_property(attacker,"rotation:y",attacker.rotation.y+angle,.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		var defender_heading=staging-victim.position
 		var defender_yaw=victim.rotation.y+wrapf(atan2(defender_heading.x,defender_heading.z)-victim.rotation.y,-PI,PI)
 		active_tween.tween_property(victim,"rotation:y",defender_yaw,.40).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		var focus=(destination+staging)*.5+Vector3(0,.95,0)
-		var distance=maxf(1.0,staging.distance_to(destination)/2.0) if archer else 1.0
-		var profile=Vector3(-direction.z,0,direction.x).normalized()
-		var close=focus+(profile*4.5+Vector3(0,2.2,0)-direction.normalized()*.5)*distance
-		if str(record.piece).to_lower()=="b":
-			focus=(destination+strike_staging)*.5+Vector3(0,.95,0)
-			close=MountedMotion.encounter_camera(focus,destination-strike_staging)
 		if capture_cinematic:
-			var shot=CaptureCamera.shot(camera,strike_staging,destination,str(record.piece).to_lower(),str(record.captured).to_lower(),viewport.size)
-			active_tween.tween_method(_camera_blend.bind(camera.position,shot.position,camera.quaternion,shot.quaternion),0.0,1.0,.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			var others=pieces.values()
+			others.erase(attacker);others.erase(victim)
+			var shot=CaptureCamera.shot(camera,staging,victim.position,role,str(record.captured).to_lower(),viewport.size,others)
+			# Read the knight's L before diving to the blade. Follow longer
+			# charges late enough that the attacker stays inside the shot.
+			var delay:=1.49 if role=="n" else maxf(0,travel_time-.50)
+			active_tween.tween_method(_camera_blend.bind(camera.position,shot.position,camera.quaternion,shot.quaternion),0.0,1.0,.63).set_delay(delay).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		await active_tween.finished
 		if serial!=animation_serial: return
 		# Travel stays overhead in lessons. Frame the attack only after arrival,
@@ -795,19 +831,10 @@ func _make_move(a: int,b: int,promotion := "q") -> void:
 			await _haathi_capture(attacker,victim,serial)
 			if serial!=animation_serial: return
 		elif mounted:
-			if str(record.piece).to_lower()=="b":
-				await _mounted_capture(attacker,victim,direction.normalized(),serial)
-				if serial!=animation_serial:return
-			else:
-				_animate(attacker,"attack")
-				await get_tree().create_timer(.45/_presentation_speed()).timeout
-				if serial!=animation_serial:return
-				_victim_hit(victim)
-				_blade_impact(_capture_target(victim))
-				await get_tree().create_timer(.35/_presentation_speed()).timeout
-				if serial!=animation_serial:return
+			await _mounted_capture(attacker,victim,aim,serial)
+			if serial!=animation_serial:return
 		elif str(record.piece).to_lower() in ["p","k"]:
-			await _infantry_capture(attacker,victim,direction.normalized(),serial)
+			await _infantry_capture(attacker,victim,aim,serial)
 			if serial!=animation_serial:return
 		else:
 			# Queen: aim, draw, release, flight, impact, then advance.
@@ -926,15 +953,8 @@ func _dust_burst(pos: Vector3,heavy: bool) -> void:
 	if heavy:dust.scale_amount_max=.48
 	get_tree().create_timer(1.1).timeout.connect(dust.queue_free)
 
-func _weapon_contact(node: Node3D,role: String) -> Vector3:
-	if role=="p":
-		var tip= CourtRigRepair.spear_tip(node)
-		if tip is Vector3:return tip
-	var rig=HaathiMotion.bind_rig(node)
-	var bone: int=rig.bones.hand_r
-	# Measured exported spear/royal blade endpoints; effects follow the weapon.
-	var local=Vector3(-.01,-.525,-.013) if role=="k" else rig.rest.hand_r.affine_inverse()*Vector3(.331,2.18,.188)
-	return rig.skeleton.to_global(rig.skeleton.get_bone_global_pose(bone)*local)
+func _weapon_contact(node: Node3D,_role: String) -> Vector3:
+	return InfantryCapture.tip_position(node)
 
 func _look_quat(pos: Vector3,target: Vector3) -> Quaternion:
 	return Basis.looking_at(target-pos,Vector3.UP).get_rotation_quaternion()
@@ -977,13 +997,14 @@ func _mounted_capture(attacker: Node3D,victim: Node3D,direction: Vector3,serial:
 	var state=MountedMotion.capture_state(attacker,victim,direction)
 	attacker.set_meta("capture_state",state)
 	active_tween=_presentation_tween()
-	active_tween.tween_method(_mounted_capture_frame.bind(attacker,victim,state,serial),0.0,1.0,MountedMotion.DURATION)
+	var duration:=1.12 if state.get("sword",false) else MountedMotion.DURATION
+	active_tween.tween_method(_mounted_capture_frame.bind(attacker,victim,state,serial),0.0,1.0,duration)
 	await active_tween.finished
 	if serial!=animation_serial: return
 	victim.visible=false
 
 func _camera_blend(t: float, start: Vector3, target: Vector3, start_q: Quaternion,target_q: Quaternion) -> void:
-	camera.position=start.lerp(target,t); camera.quaternion=start_q.slerp(target_q,t)
+	CaptureCamera.glide(camera,t,start,target,start_q,target_q)
 	_update_court_visibility()
 
 func _update_court_visibility() -> void:
@@ -1012,7 +1033,7 @@ func _arrow(a: Vector3,b: Vector3) -> void:
 	arrow.add_to_group("capture_effects")
 	preload("res://scripts/queen_arrow.gd").build(arrow)
 	_arrow_frame(0.0,arrow,a,b)
-	var flight_time=.48 if _tutorial_demo() else .22
+	var flight_time=.48 if _tutorial_demo() else clampf(.20+.043*a.distance_to(b),.26,.58)
 	var flight=arrow.create_tween(); flight.tween_method(_arrow_frame.bind(arrow,a,b),0.0,1.0,flight_time)
 	await get_tree().create_timer(flight_time).timeout
 	if is_instance_valid(arrow): arrow.queue_free()
@@ -1200,7 +1221,7 @@ func _mount_portrait(role: String,black: bool=false) -> void:
 	if role in ["q","k"]: sub_label.text="Royal silk, gold embroidery and jewelled regalia."
 	if role=="k": sub_label.text="Mughal-inspired jewelled cap, plume and woven mantle." if black else "Wrapped turban, jewelled ornament and woven mantle."
 	elif role=="q": sub_label.text="Embroidered sash, fine jewellery and moving cloth panels."
-	selection_label.text="Saffron" if not black else "Royal Blue"
+	selection_label.text="Saffron" if not black else "Emerald"
 	hint_label.text="Try the encounter study to see this rider in action."
 	if role in ["q","k"]: hint_label.text="New game returns to the full army."
 
@@ -1252,7 +1273,7 @@ func _armour_study() -> void:
 	for square in [9,11,13,25,27,29]: pieces[square].rotation.y=-.35
 	camera.position=Vector3(2.4,4.4,8.8)
 	camera.look_at(Vector3(-.5,.8,1.5)); _update_court_visibility()
-	status_label.text="Saffron & Royal Blue"
+	status_label.text="Saffron & Emerald"
 	sub_label.text="Painted war armour · natural hide and fur."
 	selection_label.text="Two armies, clear colours"
 	hint_label.text="Choose a piece to inspect its legal moves."
@@ -1298,30 +1319,33 @@ func _change_theme(index: int) -> void:
 	theme_index=index
 	if theme_selector: theme_selector.select(index)
 	court.visible=index==0; battlefield.visible=index==1
-	var colors=["536376","27313f"] if index==0 else ["8e856e","263b33"]
+	var colors=["536376","27313f"] if index==0 else ["8d806a","262e31"]
 	var mats=[_stone(Color(colors[0])),_stone(Color(colors[1]))]
 	for square in range(64):
 		tiles[square].material_override=mats[0 if (square%8+square/8)%2==1 else 1]
-	var frame_colors=["100f18","bb8a43","241b24","d8ad64"] if index==0 else ["202b25","746044","303c30","9c885b"]
+	var frame_colors=["100f18","bb8a43","241b24","d8ad64"] if index==0 else ["1c211e","805835","252d2b","9d7945"]
 	for frame in board_frame:frame.layers=5
 	for i in range(board_frame.size()): board_frame[i].material_override=_mat(Color(frame_colors[i]),.15) if index==0 else _stone(Color(frame_colors[i]))
-	scene_environment.background_mode=Environment.BG_COLOR
+	scene_environment.background_mode=Environment.BG_COLOR if index==0 else Environment.BG_SKY
 	scene_environment.background_color=Color("080d17") if index==0 else Color("0c1720")
 	scene_environment.fog_density=.009 if index==0 else .006
+	scene_environment.fog_sky_affect=1.0 if index==0 else .13
 	scene_environment.fog_light_color=Color("29252a") if index==0 else Color("172a31")
 	scene_environment.ambient_light_energy=.46 if index==0 else .74
 	scene_environment.ambient_light_color=Color("b9c5d1") if index==0 else Color("a4b3bd")
 	var sunlight:=world.get_node("BattleSun") as DirectionalLight3D
 	sunlight.rotation_degrees=Vector3(-52,-28,0) if index==0 else Vector3(-34,-38,0)
-	sunlight.light_color=Color("fff1dc") if index==0 else Color("cfdae3")
-	sunlight.light_energy=.75 if index==0 else .72
+	sunlight.light_color=Color("fff1dc") if index==0 else Color("f4e0bf")
+	sunlight.light_energy=.75 if index==0 else .62
 	sunlight.shadow_opacity=.55 if index==0 else .42
 	sunlight.shadow_enabled=index==0
 	world.get_node("BoardKey").visible=index==1
-	world.get_node("PieceFill").light_energy=.32 if index==0 else .55
+	world.get_node("PieceFill").light_energy=.32 if index==0 else .49
 	var sky_material=scene_environment.sky.sky_material as ProceduralSkyMaterial
-	sky_material.sky_top_color=Color("63798c") if index==0 else Color("162937")
-	sky_material.sky_horizon_color=Color("d5c5aa") if index==0 else Color("596c75")
+	sky_material.sky_top_color=Color("63798c") if index==0 else Color("112b45")
+	sky_material.sky_horizon_color=Color("d5c5aa") if index==0 else Color("e2a876")
+	sky_material.sky_curve=.45 if index==1 else .15
+	sky_material.sun_angle_max=3.5
 	sky_material.ground_horizon_color=Color("8b7864") if index==0 else Color("28392f")
 	_update_ambient_dust()
 
@@ -1354,16 +1378,24 @@ func _update_ui() -> void:
 	if is_instance_valid(mobile_layout):mobile_layout.refresh()
 	var result=game.outcome()
 	ended=result!=""
-	var side_name="Saffron" if game.turn=="w" else "Royal Blue"
-	turn_label.text=side_name.to_upper()+" TO MOVE"
+	var side_name="Saffron" if game.turn=="w" else "Emerald"
+	turn_label.text="MOVE %02d" % (game.history.size()/2+1)
+	turn_label.add_theme_color_override("font_color",GOLD if game.turn=="w" else Color("78e1b0"))
 	status_label.text=side_name+" to move"
-	sub_label.text=("You: "+("Saffron / White" if computer.human_side=="w" else "Royal Blue / Black")+" · Stockfish Level "+str(computer.level)) if computer and computer.enabled and not is_instance_valid(training) else "A royal game. A living battlefield."
+	sub_label.text=("You: "+("Saffron / White" if computer.human_side=="w" else "Emerald / Black")+" · Stockfish Level "+str(computer.level)) if computer and computer.enabled and not is_instance_valid(training) else ""
+	sub_label.show()
 	check_label.text="CHECK — protect your Raja" if game.in_check() else ""
 	if ended:
-		status_label.text=("Royal Blue" if game.turn=="w" else "Saffron")+" wins" if result=="checkmate" else "Draw"
-		sub_label.text=result.replace("_"," ").capitalize()
-	selection_label.text="Choose your piece"
-	hint_label.text="Tap a piece, then a highlighted square."
+		status_label.text=("Emerald" if game.turn=="w" else "Saffron")+" wins" if result=="checkmate" else "Draw"
+		sub_label.text="Insufficient material" if result=="insufficient" else result.replace("_"," ").capitalize()
+		sub_label.show()
+	if busy and not last_move.is_empty():
+		turn_label.text="SAFFRON" if Rules.side(last_move.piece)=="w" else "EMERALD"
+		turn_label.add_theme_color_override("font_color",GOLD if Rules.side(last_move.piece)=="w" else Color("78e1b0"))
+		sub_label.text="";check_label.text=""
+	check_label.visible=check_label.text!=""
+	selection_label.text=mobile_layout.motion_caption() if busy else "Choose your piece"
+	hint_label.text="" if busy else "Tap a piece, then a highlighted square."
 	move_list.clear()
 	if notation.is_empty(): move_list.append_text("[color=#94aaa9]Your story begins with the first move.[/color]")
 	for i in range(notation.size()):
@@ -1391,6 +1423,7 @@ func _button(text: String,callback: Callable) -> Button:
 	b.add_theme_stylebox_override("normal",_style(Color("16352f"),Color("92774a")))
 	b.add_theme_stylebox_override("hover",_style(Color("264641"),GOLD))
 	b.add_theme_stylebox_override("pressed",_style(Color("0d2421"),GOLD))
+	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	b.pressed.connect(callback); return b
 
 func _sidebar_page(title: String) -> VBoxContainer:
@@ -1412,13 +1445,14 @@ func _build_ui() -> void:
 	ui.mouse_filter=Control.MOUSE_FILTER_IGNORE; layer.add_child(ui)
 	var top:=MarginContainer.new();ui_top=top; top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	top.offset_bottom=94; top.add_theme_constant_override("margin_left",34); top.add_theme_constant_override("margin_right",32)
-	top.add_theme_constant_override("margin_top",20); ui.add_child(top)
+	top.add_theme_constant_override("margin_top",7); ui.add_child(top)
 	var row:=HBoxContainer.new(); top.add_child(row)
 	var titlebox:=VBoxContainer.new(); titlebox.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(titlebox)
-	var title=_label("SHATRANJ",36,GOLD)
-	var serif:=SystemFont.new(); serif.font_names=PackedStringArray(["Georgia","Noto Serif"])
+	var title=_label("SHATRANJ",28,GOLD)
+	var serif:=FontVariation.new(); serif.base_font=preload("res://assets/fonts/Cinzel.ttf");serif.variation_embolden=.65
 	title.add_theme_font_override("font",serif); titlebox.add_child(title)
-	titlebox.add_child(_label("T H E   R O Y A L   B A T T L E F I E L D",13,MUTED))
+	titlebox.add_theme_constant_override("separation",0)
+	titlebox.add_child(_label("T H E   R O Y A L   B A T T L E F I E L D",11,MUTED))
 	var badge:=VBoxContainer.new(); row.add_child(badge)
 	match_badge=_label("CHESS",14,LIGHT);badge.add_child(match_badge)
 	piece_badges=preload("res://scripts/piece_badges.gd").new(); piece_badges.game_view=self
@@ -1428,7 +1462,7 @@ func _build_ui() -> void:
 
 	var side:=PanelContainer.new();ui_side=side; side.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	side.anchor_left=.755; side.offset_left=0; side.offset_right=-26; side.offset_top=108; side.offset_bottom=-42
-	side.add_theme_stylebox_override("panel",_style(Color("102326"),Color("2b4645"),12)); ui.add_child(side)
+	side.add_theme_stylebox_override("panel",_style(Color("0e2420"),Color("96764a"),8)); ui.add_child(side)
 	var shell:=VBoxContainer.new(); side.add_child(shell)
 	mode_selector=OptionButton.new(); mode_selector.add_item("Player mode"); mode_selector.add_item("Developer mode")
 	mode_selector.custom_minimum_size.y=42; mode_selector.add_theme_font_size_override("font_size",16)
@@ -1473,11 +1507,11 @@ func _build_ui() -> void:
 	badge_opacity_slider=_view_slider(view_box,"Opacity",.1,1,.55,func(value): piece_badges.opacity=value)
 	badge_opacity_slider.step=.05; badge_opacity_slider.set_value_no_signal(.55)
 	turn_label=_label("",14,GOLD); box.add_child(turn_label)
-	status_label=_label("",27,LIGHT); status_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; box.add_child(status_label)
+	status_label=_label("",21,LIGHT);status_label.add_theme_font_override("font",preload("res://scripts/bilingual_labels.gd").display_font()); status_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; box.add_child(status_label)
 	sub_label=_label("",15,MUTED); sub_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; box.add_child(sub_label)
 	check_label=_label("",16,Color("f19877")); check_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; box.add_child(check_label)
 	box.add_child(HSeparator.new())
-	selection_label=_label("",19,LIGHT); box.add_child(selection_label)
+	selection_label=_label("",17,LIGHT);selection_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; box.add_child(selection_label)
 	hint_label=_label("",15,MUTED); hint_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; box.add_child(hint_label)
 	var cinema:=CheckButton.new(); cinema.text="Cinematic captures"; cinema.button_pressed=cinematic
 	cinema.add_theme_font_size_override("font_size",16); cinema.toggled.connect(_save_capture_cinematic); view_box.add_child(cinema)
@@ -1524,7 +1558,7 @@ func _build_ui() -> void:
 	study_box.add_child(_button("Oont portrait",_mount_portrait.bind("b")))
 	study_box.add_child(_button("Rani portrait",_mount_portrait.bind("q")))
 	study_box.add_child(_button("Raja portrait",_mount_portrait.bind("k")))
-	study_box.add_child(_button("Royal Blue Raja portrait",_mount_portrait.bind("k",true)))
+	study_box.add_child(_button("Emerald Raja portrait",_mount_portrait.bind("k",true)))
 	study_box.add_child(_button("Rani encounter",_royal_encounter.bind("q")))
 	study_box.add_child(_button("Raja encounter",_royal_encounter.bind("k")))
 	study_box.add_child(_button("Ghoda encounter",_encounter_study.bind("n")))
@@ -1540,7 +1574,7 @@ func _build_ui() -> void:
 	box.add_child(_button("Credits",_credits))
 	var bottom:=MarginContainer.new();ui_bottom=bottom; bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.offset_top=-38; bottom.offset_left=34; bottom.offset_right=-30; ui.add_child(bottom)
-	bottom.add_child(_label("HAATHI · OONT · GHODA · RANI · RAJA · PYADA     /     Standard chess. Extraordinary battles.",13,MUTED))
+	bottom.add_child(_label("Select a piece to see its moves.     ·     Scroll to zoom.",13,MUTED))
 	promotion_panel=PanelContainer.new(); ui.add_child(promotion_panel)
 	promotion_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER); promotion_panel.offset_left=-180; promotion_panel.offset_right=180
 	promotion_panel.offset_top=-200; promotion_panel.offset_bottom=200
@@ -1549,13 +1583,13 @@ func _build_ui() -> void:
 	intro_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	intro_panel.anchor_left=.025; intro_panel.anchor_right=.735
 	intro_panel.anchor_top=.79; intro_panel.anchor_bottom=.935
-	intro_panel.add_theme_stylebox_override("panel",_style(Color("101923ee"),GOLD,9))
+	intro_panel.add_theme_stylebox_override("panel",_style(Color("0b221fee"),Color("987740"),7))
 	var intro_row:=VBoxContainer.new(); intro_row.add_theme_constant_override("separation",6); intro_panel.add_child(intro_row)
 	var factions:=HBoxContainer.new(); intro_row.add_child(factions)
-	var red_side=_label("RED CAMP",13,Color("e4958b")); red_side.size_flags_horizontal=Control.SIZE_EXPAND_FILL; factions.add_child(red_side)
-	var green_side=_label("GREEN CAMP",13,Color("8dc6a5")); green_side.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; factions.add_child(green_side)
+	var red_side=_label("SAFFRON",13,Color("ffd087")); red_side.size_flags_horizontal=Control.SIZE_EXPAND_FILL; factions.add_child(red_side)
+	var green_side=_label("EMERALD",13,Color("86edbb")); green_side.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; factions.add_child(green_side)
 	var captions:=VBoxContainer.new(); captions.size_flags_horizontal=Control.SIZE_EXPAND_FILL; intro_row.add_child(captions)
-	intro_title=_label("Meet your army",20,GOLD); captions.add_child(intro_title)
+	intro_title=_label("Meet your army",18,GOLD); intro_title.add_theme_font_override("font",serif);intro_title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; captions.add_child(intro_title)
 	intro_subtitle=_label("",14,LIGHT); intro_subtitle.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; captions.add_child(intro_subtitle)
 	intro_progress=ProgressBar.new(); intro_progress.custom_minimum_size.y=4; intro_progress.show_percentage=false
 	var fill:=StyleBoxFlat.new(); fill.bg_color=GOLD; fill.set_corner_radius_all(2)

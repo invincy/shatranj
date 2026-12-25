@@ -29,7 +29,7 @@ func run():
     for surface in mesh.mesh.get_surface_count():
      var mat=mesh.get_active_material(surface)
      if mat is ShaderMaterial and mat.shader==load("res://scripts/team_palette.gdshader"):
-      check(mat.get_shader_parameter("source_map")==mesh.mesh.surface_get_material(surface).albedo_texture,"Blue team retains its original painted texture")
+      check(mat.get_shader_parameter("source_map")==mesh.mesh.surface_get_material(surface).albedo_texture,"Emerald team retains its original painted texture")
   if dimensions.y>dimensions.x:
    var low=Vector2(INF,INF);var high=Vector2(-INF,-INF)
    for x in [-4.69,4.69]:

@@ -82,18 +82,57 @@ static func banner(parent: Node3D,pos: Vector3,green: bool) -> void:
     verts.append(pos+Vector3((u-.5)*1.05,3.25-v*1.9+bottom,.10*sin(u*PI*4+v*2)*v));uvs.append(Vector2(u,v))
  surface(parent,verts,uvs,m)
 
-static func ridge(parent: Node3D,z: float,height: float,color: String,seed_value: int) -> void:
- var noise=FastNoiseLite.new(); noise.seed=seed_value;noise.frequency=.035
- var verts=[];var uvs=[]
- for x in range(80):
-  for depth in range(12):
-   for ij in [Vector2(x,depth),Vector2(x+1,depth),Vector2(x+1,depth+1),Vector2(x,depth),Vector2(x+1,depth+1),Vector2(x,depth+1)]:
-    var xx=ij.x-40;var zz=z-ij.y*1.8
-    var h=pow(sin(PI*ij.y/12),.8)*(height+noise.get_noise_2d(xx*1.8,zz)*height*.9)
-    verts.append(Vector3(xx,h-.6,zz));uvs.append(Vector2(xx,zz))
- for i in range(0,verts.size(),3):
-  var tmp=verts[i+1];verts[i+1]=verts[i+2];verts[i+2]=tmp
- surface(parent,verts,uvs,C.material(Color(color)))
+## A single static surface with three overlapping silhouettes. Sample the
+## noise on a circle so an orbit can cross north without a visible seam.
+static func mountain_horizon(parent: Node3D) -> void:
+ const SEGMENTS=192
+ var noise=FastNoiseLite.new()
+ noise.seed=2871
+ noise.frequency=.042
+ noise.fractal_octaves=4
+ var vertices=PackedVector3Array()
+ var colors=PackedColorArray()
+ var indices=PackedInt32Array()
+ var fort_direction=Vector3(13,0,-34).normalized()
+ # Distance, mean height, relief, valley haze and crest colour. The dark
+ # foothills sit beyond the fort mound; the pale ridges catch the last light.
+ for layer in [
+  [46.0,2.5,2.4,Color("273b32"),Color("30453f")],
+  [64.0,6.7,4.9,Color("495557"),Color("455766")],
+  [86.0,11.8,7.4,Color("766f71"),Color("847c80")]]:
+  var start=vertices.size()
+  var radius:float=layer[0]
+  for i in SEGMENTS:
+   var angle=TAU*i/SEGMENTS
+   var radial=Vector3(sin(angle),0,cos(angle))
+   var p=radial*radius
+   var relief=noise.get_noise_2d(p.x,p.z)
+   var saddle=smoothstep(.94,1.0,radial.dot(fort_direction))
+   var height=(layer[1]+layer[2]*relief)*(1.0-.28*saddle)
+   vertices.append(p+Vector3.DOWN*2.0)
+   vertices.append(p+Vector3.UP*height)
+   colors.append(layer[3])
+   colors.append(layer[4].lightened(maxf(relief,0.0)*.10))
+   var a=start+i*2
+   var b=start+((i+1)%SEGMENTS)*2
+   indices.append_array(PackedInt32Array([a,b,b+1,a,b+1,a+1]))
+ var arrays=[]
+ arrays.resize(Mesh.ARRAY_MAX)
+ arrays[Mesh.ARRAY_VERTEX]=vertices
+ arrays[Mesh.ARRAY_COLOR]=colors
+ arrays[Mesh.ARRAY_INDEX]=indices
+ var mesh=ArrayMesh.new()
+ mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+ var mat=StandardMaterial3D.new()
+ mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+ mat.vertex_color_use_as_albedo=true
+ mat.vertex_color_is_srgb=true
+ var skyline=MeshInstance3D.new()
+ skyline.name="MountainHorizon"
+ skyline.mesh=mesh
+ skyline.material_override=mat
+ skyline.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ parent.add_child(skyline)
 
 static func fort(parent: Node3D) -> void:
  var root=Node3D.new();root.position=Vector3(13,2.2,-34);root.scale=Vector3.ONE*.58;parent.add_child(root)
@@ -138,7 +177,7 @@ static func build(parent: Node3D) -> Node3D:
  var field=Node3D.new();field.name="Battlefield";parent.add_child(field)
  var earth=ShaderMaterial.new();earth.shader=preload("res://scripts/earth.gdshader");earth.set_shader_parameter("earth_color",Color("294b34")); earth.set_shader_parameter("terrain",true)
  C.box(field,Vector3(160,.16,160),Vector3(0,-.55,0),earth)
- ridge(field,-48,5.5,"34464b",21);ridge(field,-36,3.5,"2c3c32",48);ridge(field,-28,2.2,"28341f",88)
+ mountain_horizon(field)
  var hill=MeshInstance3D.new(); var hillmesh=SphereMesh.new(); hillmesh.radius=1;hillmesh.height=2;hillmesh.radial_segments=48;hillmesh.rings=24
  hill.mesh=hillmesh;hill.position=Vector3(13,-1.8,-34);hill.scale=Vector3(8,4.5,5);hill.material_override=C.material(Color("28341f"));field.add_child(hill)
  fort(field)

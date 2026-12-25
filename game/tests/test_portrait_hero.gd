@@ -26,6 +26,9 @@ func run():
    if dimensions.y>dimensions.x:
     check(low.y<=panel.position.y-30,"Head extends above the card: "+role+" "+str(dimensions))
     check(high.y-low.y>=115,"Hero remains visibly larger than the old thumbnail")
+   if dimensions.x>=1000:
+    check(high.y-low.y>=225,"Tall lesson panel uses the space for the full miniature")
+    check(feet.y<=t.progress_meter.get_global_rect().position.y-8,"Base stays above the progress meter")
    check(t.panel.size.x-t.portrait_space.custom_minimum_size.x>=150,"Separate instruction column remains readable")
    if DisplayServer.get_name()!="headless":
     await RenderingServer.frame_post_draw

@@ -78,7 +78,7 @@ func status_text()->String:
  if status=="waiting":return "Waiting for friend · open Room to share"
  if status!="playing":return status.replace("_"," ").capitalize()
  if not state.get("friendOnline",true):return "Friend disconnected · room stays open"
- return "Your turn · "+("Saffron" if human_side=="w" else "Royal Blue") if app.game.turn==human_side else "Friend’s turn"
+ return "Your turn · "+("Saffron" if human_side=="w" else "Emerald") if app.game.turn==human_side else "Friend’s turn"
 func _process(delta):
  if not bridge:return
  elapsed+=delta
@@ -99,4 +99,7 @@ func _process(delta):
   room_button.position=Vector2(app.get_viewport().get_visible_rect().size.x-96,58 if not app.mobile_layout.compact else 7)
   app.match_badge.text="PRIVATE MATCH"
   app.mobile_layout.status.size.x=app.get_viewport().get_visible_rect().size.x-120
-  app.mobile_layout.status.text=status_text();app.status_label.text=status_text()
+  # Keep the moving piece visible until it lands. Connectivity warnings
+  # and the room controls remain available even during a capture.
+  if not app.busy or not connected or notice!="":
+   app.mobile_layout.status.text=status_text();app.status_label.text=status_text()

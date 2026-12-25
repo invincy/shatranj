@@ -33,13 +33,16 @@ func run():
   await create_timer(.15).timeout
   check(not victim.get_meta("hit_call_played",false),role+" reaction waits for contact")
   check(app.camera.position.is_equal_approx(camera_position),role+" board-view capture keeps camera steady")
-  if role=="B":
+  if role in ["B","N"]:
    var deadline=Time.get_ticks_msec()+20000
    while not attacker.has_meta("capture_state") and app.busy and Time.get_ticks_msec()<deadline:await process_frame
    if attacker.has_meta("capture_state"):
     var strike=attacker.get_meta("capture_state")
     while not strike.impact and app.busy and Time.get_ticks_msec()<deadline:await process_frame
     check(strike.impact and strike.contact_error<.025,role+" actual played capture reaches defender with rigid blade")
+    if role=="N":
+     while app.busy and is_instance_valid(victim) and victim.get_meta("capture_reaction",0.0)<.5 and Time.get_ticks_msec()<deadline:await process_frame
+     check(is_instance_valid(victim) and victim.get_meta("capture_reaction",0.0)>=.5,"Knight cut drives defender recoil")
    else:check(false,role+" entered attack state")
   await wait_move()
   check(app.game.history.size()==1 and app.game.board[target]==role,role+" capture commits exactly once")
