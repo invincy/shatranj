@@ -149,17 +149,22 @@ body {
 
 	<script src="startup-recovery.js"></script><style>
 #status {visibility:visible;background:#0b171b;color:#eddfbc;font-family:system-ui,sans-serif;overflow:auto}
-.loading-intro {text-align:center;padding:20px}
-#status {background:radial-gradient(ellipse at 50% 40%,#23473d,#091716 65%,#060e0e)}
-.loading-intro h1 {font:600 clamp(28px,7vw,58px) Georgia,serif;letter-spacing:.09em;color:#f4d78c;margin:0;text-shadow:0 3px 4px #120e05}
-.loading-intro small {font:12px Georgia,serif;letter-spacing:.18em;color:#e3c991}
-.loading-intro p {margin-top:24px}
-.war-table {perspective:540px;display:grid;place-items:center;height:min(32vh,210px)}
-.war-table i {width:min(42vw,30vh,184px);aspect-ratio:1;box-sizing:border-box;border:4px double #e5c07a;background:repeating-conic-gradient(#dbc999 0 25%,#254d41 0 50%) 0 0/25% 25%;box-shadow:0 5px #8f6331,0 14px 30px #020d0c;transform:rotateX(52deg) rotateZ(-12deg);animation:board-drift 7s ease-in-out infinite alternate}
-@keyframes board-drift {to {transform:rotateX(36deg) rotateZ(12deg)}}
+#status {background:radial-gradient(ellipse at 50% 42%,#264e3e,#0a201c 54%,#040c0c);padding:16px;box-sizing:border-box}
+.loading-intro {text-align:center;max-width:100%}
+.loading-intro h1 {font:700 clamp(30px,min(12vw,10vh),66px)/1.15 Georgia,serif;letter-spacing:.055em;color:#ffdc94;margin:0;text-shadow:0 2px #79451b,0 6px 12px #030b09}
+.loading-intro small {font:clamp(10px,2.65vw,14px) Georgia,serif;letter-spacing:.16em;color:#efd19a}
+.loading-intro small:after {content:"";display:block;margin:14px auto 0;width:70%;height:9px;background:linear-gradient(90deg,transparent,#c7944d,transparent) center/100% 1px no-repeat,conic-gradient(from 45deg,#e7b957,#ffe6a3,#c19146,#ffdf88,#e7b957) center/9px 9px no-repeat;clip-path:polygon(0 38%,48% 38%,50% 0,52% 38%,100% 38%,100% 62%,52% 62%,50% 100%,48% 62%,0 62%)}
+.loading-intro p {margin:16px 0 0;color:#e9e2cd;font:14px system-ui,sans-serif}
+.war-table {perspective:620px;display:grid;place-items:center;height:min(35vh,265px);margin-bottom:8px}
+.war-table i {position:relative;width:min(50vw,30vh,218px);aspect-ratio:1;box-sizing:border-box;outline:1px solid #815326;outline-offset:4px;border:5px double #f5cf83;background:repeating-conic-gradient(#dfc79a 0 25%,#30393a 0 50%) 0 0/25% 25%;box-shadow:0 5px #956633,0 8px #40230e,0 16px 32px #020d0c;transform:rotateX(54deg) rotateZ(-15deg);animation:board-drift 8s ease-in-out infinite alternate}
+.war-table i:before,.war-table i:after {content:"";position:absolute;left:0;width:100%;height:12.5%;background:radial-gradient(circle at center,#8adcb3 0 8%,#086548 10% 39%,#ecd18a 41% 53%,#211912 54% 59%,transparent 61%) 0 0/12.5% 100%;top:0;filter:drop-shadow(0 3px 1px #060d0eaa)}
+.war-table i:after {top:auto;bottom:0;background-image:radial-gradient(circle at center,#ffcf81 0 8%,#9d3219 10% 39%,#ecd18a 41% 53%,#211912 54% 59%,transparent 61%)}
+@keyframes board-drift {to {transform:rotateX(39deg) rotateZ(15deg)}}
 #status:has(.startup-recovery) .war-table {display:none}
-.loading-intro p {font-size:15px}
-#status-progress {accent-color:#d5b46e;height:5px;bottom:15%;width:min(320px,75%)}
+#status-progress {position:static;margin:16px auto 0;accent-color:#efc075;height:6px;width:min(280px,68%);border:0;border-radius:4px;overflow:hidden;background:#493f2b}
+#status-progress::-webkit-progress-bar {background:#493f2b}
+#status-progress::-webkit-progress-value {background:linear-gradient(90deg,#c89142,#ffe3a5);border-radius:4px}
+@media(max-height:370px){.loading-intro h1{font-size:26px}.loading-intro p{margin-top:4px}.war-table{margin-bottom:0}.loading-intro small:after{margin-top:6px}}
 #status-notice {max-width:650px;margin:16px;flex-shrink:0}
 @media(prefers-reduced-motion:reduce){*{animation:none}}
 #status-notice.startup-recovery {box-sizing:border-box;width:min(560px,calc(100% - 32px));text-align:left;background:#142b2d;border:1px solid #977b4b;border-radius:14px;padding:22px;color:#ece4cf;font-size:15px;line-height:1.5}
@@ -190,9 +195,9 @@ body {
 			<div id="status-notice"></div>
 		</div>
 
-		<script src="court-7c7cf379a70c-1572864.js"></script>
+		<script src="court-cee9f245951a-1572864.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":["--web-loading-intro"],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":46868516,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":["--web-loading-intro"],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":46900676,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
