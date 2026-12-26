@@ -1,8 +1,27 @@
-const CACHE='shatranj-a525a3f0fc06f4';
+const CACHE='shatranj-54a4696baa5bec';
 const ASSETS=["app-icon-180.png", "app-icon-192.png", "app-icon-512.png", "audio-credits.txt", "computer.js", "friends-auth.js", "friends.js", "graphics-recovery.js", "icon.svg", "index.apple-touch-icon.png", "index.audio.position.worklet.js", "index.audio.worklet.js", "index.html", "index.icon.png", "index.png", "index.wasm.gz", "install.css", "install.js", "manifest.webmanifest", "online.css", "online.js", "startup-recovery.js", "stockfish/COPYING.txt", "stockfish/checksums.txt", "stockfish/credits.html", "stockfish/stockfish-19-lite-single.js", "stockfish/stockfish-19-lite-single.wasm", "court-5b75525f9d5e.0.bin", "court-5b75525f9d5e.1.bin", "court-5b75525f9d5e.2.bin", "court-5b75525f9d5e.3.bin", "court-5b75525f9d5e.4.bin", "court-5b75525f9d5e.5.bin", "court-5b75525f9d5e.6.bin", "court-5b75525f9d5e.7.bin", "court-5b75525f9d5e.8.bin", "court-5b75525f9d5e.9.bin", "court-5b75525f9d5e.10.bin", "court-5b75525f9d5e.11.bin", "court-5b75525f9d5e.12.bin", "court-5b75525f9d5e.13.bin", "court-5b75525f9d5e.14.bin", "court-5b75525f9d5e.15.bin", "court-5b75525f9d5e.16.bin", "court-5b75525f9d5e.17.bin", "court-5b75525f9d5e.18.bin", "court-5b75525f9d5e.19.bin", "court-5b75525f9d5e.20.bin", "court-5b75525f9d5e.21.bin", "court-5b75525f9d5e.22.bin", "court-5b75525f9d5e.23.bin", "court-5b75525f9d5e.24.bin", "court-5b75525f9d5e.25.bin", "court-5b75525f9d5e.26.bin", "court-5b75525f9d5e.27.bin", "court-5b75525f9d5e.28.bin", "court-5b75525f9d5e.29.bin", "court-5b75525f9d5e-1572864.js"];
-self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS.map(name => new Request(new URL(name,self.registration.scope),{cache:'reload'})))));
-});
+// Publish only after every file is present. The pack hash in each .bin URL
+// lets menu-only releases reuse the previous game's chunks without downloading them again.
+async function stageRelease() {
+  const cache = await caches.open(CACHE);
+  const pack = [], shell = [];
+  for (const name of ASSETS) {
+    const request = new Request(new URL(name, self.registration.scope), {cache: 'reload'});
+    if (/^court-[a-f0-9]{12}\.\d+\.bin$/.test(name)) pack.push(request);
+    else shell.push(request);
+  }
+  await cache.addAll(shell);
+  // Copy or download a few at a time to limit peak memory on phones.
+  for (let i = 0; i < pack.length; i += 4) {
+    await Promise.all(pack.slice(i, i + 4).map(async request => {
+      if (await cache.match(request)) return;
+      const existing = await caches.match(request);
+      if (existing) await cache.put(request, existing);
+      else await cache.add(request);
+    }));
+  }
+}
+self.addEventListener('install', event => event.waitUntil(stageRelease()));
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('shatranj-') && key !== CACHE).map(key => caches.delete(key)))).then(()=>self.clients.claim()));
 });

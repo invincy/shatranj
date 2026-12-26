@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b211c">
+  <title>Update Shatranj</title>
+  <style>
+    * {box-sizing:border-box}
+    body {margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;
+      background:radial-gradient(ellipse at top,#1f4b38,#0b211c 55%,#06100f);color:#fff1d4;
+      font:16px/1.55 system-ui,sans-serif;text-align:center}
+    main {width:min(100%,400px);padding:28px 22px}
+    h1 {margin:0;color:#ffda90;font:normal clamp(30px,9vw,40px) Georgia,serif;letter-spacing:.11em}
+    hr {width:90px;margin:22px auto;border:none;border-top:1px solid #dbac5e}
+    h2 {font-size:20px;margin:0 0 10px}
+    p {margin:0 0 22px;color:#d9e4d8}
+    button {cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;
+      width:100%;min-height:56px;border:2px solid #ffe1a4;border-radius:12px;color:#321e08;
+      font:700 19px Georgia,serif;background:linear-gradient(#ffe59e,#d59a47);box-shadow:inset 0 0 0 2px #85551e}
+    button:disabled {cursor:progress}
+    button:focus-visible,a:focus-visible {outline:3px solid white;outline-offset:4px}
+    a {display:inline-block;margin-top:10px;padding:12px 18px;color:#ffdb91}
+    @media(prefers-reduced-motion:no-preference) {
+      button:disabled svg {animation:turn 1.3s linear infinite}
+      @keyframes turn {to {transform:rotate(360deg)}}
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>SHATRANJ</h1>
+  <hr>
+  <h2>Get the latest game</h2>
+  <p id="message" role="status">Finish any match first. Use the same browser where you saved your Academy progress.</p>
+  <button type="button" id="apply">
+    <svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4v6h-6M4 20v-6h6M20 10A8.2 8.2 0 0 0 5 8m-1 6a8.2 8.2 0 0 0 15 2"/></svg>
+    <span>Update &amp; play</span>
+  </button>
+  <a href="./">Back to game</a>
+</main>
+<script>
+  // This standalone page must work even if every old game URL is cached.
+  const apply = document.getElementById('apply');
+  const label = apply.querySelector('span');
+  const message = document.getElementById('message');
+  const home = new URL('./', location.href);
+  function openGame() {
+    home.searchParams.set('updated', Date.now());
+    location.replace(home.href);
+  }
+  function activate(sw, worker) {
+    return new Promise((resolve, reject) => {
+      let requested = false;
+      const deadline = setTimeout(() => finish(new Error('timeout')), 240000);
+      function finish(error) {
+        clearTimeout(deadline);
+        sw.removeEventListener('controllerchange', changed);
+        worker.removeEventListener('statechange', changed);
+        if (error) reject(error); else resolve();
+      }
+      function changed() {
+        if (worker.state === 'redundant') return finish(new Error('download'));
+        if (worker.state === 'activated' && sw.controller === worker) return finish();
+        if (worker.state === 'installed' && !requested) {
+          requested = true;
+          message.textContent = 'Opening the new version…';
+          try { worker.postMessage({type:'ACTIVATE_UPDATE'}); }
+          catch (error) { finish(error); }
+        }
+      }
+      sw.addEventListener('controllerchange', changed);
+      worker.addEventListener('statechange', changed);
+      changed();
+    });
+  }
+  apply.addEventListener('click', async () => {
+    if (apply.disabled) return;
+    apply.disabled = true;
+    label.textContent = 'Updating…';
+    message.textContent = 'Checking for the latest version…';
+    try {
+      const sw = navigator.serviceWorker;
+      if (!sw) return openGame();
+      const reg = await sw.register('./sw.js', {scope:'./', updateViaCache:'none'});
+      if (reg.scope !== home.href) throw new Error('scope');
+      if (!reg.installing && reg.active) await reg.update();
+      const worker = reg.installing || reg.waiting || reg.active;
+      if (!worker) throw new Error('no worker');
+      message.textContent = 'Keep this page open while the game downloads. Your saved lessons stay on this device.';
+      await activate(sw, worker);
+      openGame();
+    } catch (error) {
+      message.textContent = 'Update did not finish. Check your connection and free space, then retry. No need to clear your saved data.';
+      label.textContent = 'Try again';
+      apply.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
