@@ -1,1 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><g fill="none" stroke="#d8ad64" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v22M16 5v22M26 5v22"/><circle cx="6" cy="11" r="3" fill="#102326"/><circle cx="16" cy="22" r="3" fill="#102326"/><circle cx="26" cy="10" r="3" fill="#102326"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="metal" x2="0" y2="1">
+      <stop stop-color="#fff5bf"/><stop offset=".5" stop-color="#ffda82"/><stop offset="1" stop-color="#c88638"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#metal)" fill-rule="evenodd" stroke="#ffe4a2" stroke-width="1" d="M27 3H37L39 10L43 12L50 9L56 16L53 22L55 26L61 27V37L54 39L52 43L55 50L48 56L42 53L38 55L37 61H27L25 54L21 52L14 55L8 48L11 42L9 38L3 37V27L10 25L12 21L9 14L16 8L22 11L26 9Z M32 21a11 11 0 1 0 .01 0Z"/>
+  <circle cx="32" cy="32" r="14.5" fill="none" stroke="#935411" stroke-width="2"/>
+  <path fill="none" stroke="#fff7c3" stroke-width="2" d="M17.5 32a14.5 14.5 0 0 1 29 0"/>
+</svg>

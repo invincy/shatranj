@@ -40,14 +40,9 @@ func _ready():
  var texture:=GradientTexture2D.new();texture.gradient=gradient;texture.fill_from=Vector2.ZERO;texture.fill_to=Vector2(1,0);veil.texture=texture
  scroll=ScrollContainer.new();scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;scroll.follow_focus=true;scroll.scroll_deadzone=8;root.add_child(scroll)
  content=VBoxContainer.new();content.size_flags_horizontal=Control.SIZE_EXPAND_FILL;content.add_theme_constant_override("separation",18);scroll.add_child(content)
- settings=app._button("",app._home_settings);settings.icon=load("res://assets/ui/settings.svg");settings.tooltip_text="Settings";settings.custom_minimum_size=Vector2(44,44);settings.add_theme_constant_override("icon_max_width",20)
- for state in ["normal","hover","pressed"]:
-  var style=settings.get_theme_stylebox(state).duplicate();style.content_margin_left=6;style.content_margin_right=6;style.content_margin_top=6;style.content_margin_bottom=6;settings.add_theme_stylebox_override(state,style)
+ settings=corner_button("Settings",preload("res://assets/ui/settings.svg"),app._home_settings)
+ top_back=corner_button("Back",preload("res://assets/ui/back.svg"),go_back)
  root.add_child(settings)
- top_back=app._button("",go_back);top_back.tooltip_text="Back"
- top_back.icon=load("res://assets/ui/back.svg");top_back.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
- top_back.add_theme_constant_override("icon_max_width",21);top_back.custom_minimum_size=Vector2(44,44)
- for state in ["normal","hover","pressed"]:top_back.add_theme_stylebox_override(state,settings.get_theme_stylebox(state))
  root.add_child(top_back)
  var rail=scroll.get_v_scroll_bar()
  var channel=StyleBoxFlat.new();channel.bg_color=Color("1d32293d");channel.content_margin_left=2;channel.content_margin_right=2
@@ -55,6 +50,37 @@ func _ready():
  for state in ["grabber","grabber_highlight","grabber_pressed"]:
   var handle=channel.duplicate();handle.bg_color=Color("c5a161ad");handle.set_corner_radius_all(2);rail.add_theme_stylebox_override(state,handle)
  get_viewport().size_changed.connect(layout);layout();show_home()
+func corner_button(label:String,icon:Texture2D,callback:Callable)->Button:
+ var button=app._button("",callback)
+ button.accessibility_name=label
+ button.tooltip_text=label
+ button.custom_minimum_size=Vector2(48,48)
+ button.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ button.icon=icon
+ button.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+ button.add_theme_constant_override("icon_max_width",28)
+ button.draw.connect(func():
+  button.draw_arc(button.size*.5,20.5,0,TAU,64,Color("ddad606b"),1,true)
+ )
+ for state in ["normal","hover","pressed","focus"]:
+  var frame:=StyleBoxFlat.new()
+  frame.set_corner_radius_all(24)
+  frame.set_border_width_all(2 if state=="focus" else 1)
+  frame.set_content_margin_all(0)
+  frame.bg_color=Color("173e33")
+  frame.border_color=Color("deb46a")
+  frame.shadow_color=Color("00000088")
+  frame.shadow_size=4
+  frame.shadow_offset=Vector2(0,2)
+  if state=="hover":
+   frame.bg_color=Color("27594b");frame.border_color=Color("ffdc92")
+  elif state=="pressed":
+   frame.bg_color=Color("08241e");frame.shadow_size=0
+  elif state=="focus":
+   frame.bg_color=Color.TRANSPARENT;frame.border_color=Color("fff0b9");frame.shadow_size=0
+  button.add_theme_stylebox_override(state,frame)
+ return button
+
 func sync_install_control():
  if OS.has_feature("web"):
   var in_game:=not visible or screen!="home"
@@ -68,12 +94,12 @@ func layout():
  var narrow:=size.x<600
  for action_button in action_buttons:
   if is_instance_valid(action_button) and action_button.has_meta("action_tile"):action_button.custom_minimum_size.y=104 if size.x<380 else 88
- if is_instance_valid(settings):settings.position=Vector2(size.x-56,10)
+ if is_instance_valid(settings):settings.position=Vector2(size.x-60,10)
  top_back.visible=screen!="home";top_back.position=Vector2(12,10)
  var gradient=veil.texture.gradient
  gradient.set_color(1,Color(.02,.06,.055,.87 if narrow else .74))
  gradient.set_color(2,Color(.02,.06,.055,.66 if narrow else .02))
- scroll.position=Vector2(16 if narrow else size.x*.055, maxf(62,size.y*.075))
+ scroll.position=Vector2(16 if narrow else size.x*.055, maxf(68,size.y*.075))
  scroll.size=Vector2(size.x-32 if narrow else minf(490,size.x*.60),maxf(100,size.y-scroll.position.y-20))
  content.add_theme_constant_override("separation",10 if size.y<700 else 14)
  for title in titles:
@@ -111,10 +137,10 @@ func show_home():
  hero_subtitle.add_theme_constant_override("shadow_offset_y",2)
  hero_subtitle.draw.connect(draw_filigree)
  hero_controls=VBoxContainer.new();hero_controls.add_theme_constant_override("separation",12);hero.add_child(hero_controls)
- var learn=royal_button("LEARN CHESS",show_learn,"res://assets/icons/k.svg",true);hero_controls.add_child(learn)
+ var learn=royal_button("LEARN CHESS",show_learn,"res://assets/ui/learn.svg",true);hero_controls.add_child(learn)
  var row=HBoxContainer.new();row.add_theme_constant_override("separation",12);hero_controls.add_child(row)
  row.add_child(royal_button("PLAY",show_play,"res://assets/ui/swords.svg"))
- row.add_child(royal_button("CHALLENGES",show_challenges,"res://assets/icons/n.svg"))
+ row.add_child(royal_button("CHALLENGES",show_challenges,"res://assets/ui/target.svg"))
  get_child(0).move_child(settings,-1)
  reveal(hero)
  layout()
@@ -139,26 +165,36 @@ func layout_hero():
  if not is_instance_valid(hero_title):return
  var size=get_viewport().get_visible_rect().size
  home_wide=size.x>size.y*1.2
- var short_view=size.y<430
+ var short_view=size.y<440
  var width=minf(size.x-28,540)
  if home_wide:width=clampf(size.x*.46,280,490)
  var center=width*.5+clampf(size.x*.055,15,98) if home_wide else size.x*.5
  var title_y=clampf(size.y*.115,12,120) if home_wide else maxf(64,size.y*.078)
  var font_size=clampi(int(width*.143),30,68)
- if short_view:font_size=mini(font_size,40);title_y=19
+ if short_view:
+  font_size=mini(font_size,40)
+  if home_wide and size.x>=510:title_y=19
+  else:title_y=60
  hero_title.add_theme_font_size_override("font_size",font_size)
  hero_title.position=Vector2(center-width*.5,title_y);hero_title.size=Vector2(width,font_size*1.27)
  hero_subtitle.add_theme_font_size_override("font_size",clampi(int(width*.044),12,17))
  hero_subtitle.position=Vector2(center-width*.5,title_y+hero_title.size.y-2);hero_subtitle.size=Vector2(width,23)
  hero_subtitle.queue_redraw()
- var height=139 if short_view else (155 if size.y<665 else 170)
+ # On phones stack the icon above its label. Short landscape screens
+ # get the same layout when too narrow for the full word Challenges.
  var gap=7 if short_view else 10
+ var first=72 if short_view else (84 if size.y<665 else 92)
+ var stacked=not home_wide or width<380
+ var secondary=(65 if stacked else 58) if short_view else (78 if stacked else 68)
+ var height=first+gap+secondary
  hero_controls.add_theme_constant_override("separation",gap)
- var first=76 if short_view else (86 if height<170 else 94)
  hero_controls.get_child(0).custom_minimum_size.y=first
  var row=hero_controls.get_child(1)
  row.add_theme_constant_override("separation",gap)
- for item in row.get_children():item.custom_minimum_size.y=height-first-gap
+ for item in row.get_children():
+  item.stacked=stacked
+  item.custom_minimum_size.y=secondary
+  item.queue_redraw()
  var baseline=size.y-clampf(size.y*.04,12,40)
  if home_wide and size.y>550:baseline=size.y*.81
  hero_controls.position=Vector2(center-width*.5,baseline-height)
@@ -178,8 +214,8 @@ func _process(delta:float):
 func action(title:String,subtitle:String,callback:Callable,icon:String,primary:=false):
  var b=app._button("",callback);b.custom_minimum_size.y=110 if get_viewport().get_visible_rect().size.x<380 else 88;b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
  b.add_theme_stylebox_override("normal",app._style(Color("23483ee8") if primary else Color("102326a0"),app.GOLD if primary else Color("4a5b50"),8))
- var row=HBoxContainer.new();row.mouse_filter=Control.MOUSE_FILTER_IGNORE;row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);row.offset_left=16;row.offset_right=-12;row.offset_top=10;row.offset_bottom=-10;b.add_child(row);row.add_theme_constant_override("separation",14)
- var image=TextureRect.new();image.texture=load("res://assets/icons/"+icon.trim_prefix("piece:")+".svg" if icon.begins_with("piece:") else "res://assets/ui/"+icon+".svg");image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;image.custom_minimum_size=Vector2(28,28);image.mouse_filter=Control.MOUSE_FILTER_IGNORE;row.add_child(image)
+ var row=HBoxContainer.new();row.mouse_filter=Control.MOUSE_FILTER_IGNORE;row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);row.offset_left=14;row.offset_right=-14;row.offset_top=10;row.offset_bottom=-10;b.add_child(row);row.add_theme_constant_override("separation",14)
+ var image=TextureRect.new();image.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS;image.texture=load("res://assets/icons/"+icon.trim_prefix("piece:")+".svg" if icon.begins_with("piece:") else "res://assets/ui/"+icon+".svg");image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;image.custom_minimum_size=Vector2(32,32);image.mouse_filter=Control.MOUSE_FILTER_IGNORE;row.add_child(image)
  var words=VBoxContainer.new();words.size_flags_horizontal=Control.SIZE_EXPAND_FILL;words.mouse_filter=Control.MOUSE_FILTER_IGNORE;row.add_child(words)
  words.alignment=BoxContainer.ALIGNMENT_CENTER
  for item in [[title,21],[subtitle,14]]:
@@ -189,7 +225,7 @@ func action(title:String,subtitle:String,callback:Callable,icon:String,primary:=
   else:
    label=app._label(item[0],item[1],app.LIGHT);label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
   label.mouse_filter=Control.MOUSE_FILTER_IGNORE;words.add_child(label)
- b.set_meta("action_tile",true);content.add_child(b);action_buttons.append(b);layout();return b
+ b.accessibility_name=title;b.set_meta("action_tile",true);content.add_child(b);action_buttons.append(b);layout();return b
 func continue_learning():
  var index:int=app.academy.next_lesson()
  app._begin_training("study" if index>=16 else "safety" if index>=10 else ("basics" if index<6 else "tactics"),index)
@@ -209,7 +245,7 @@ func show_learn():
  academy_section("Advanced","Strategy & endgames",[],"opening")
  layout()
 func academy_row(caption:String,callback:Callable,icon:String,parent:VBoxContainer)->Button:
- var row=Button.new();row.text=caption;row.alignment=HORIZONTAL_ALIGNMENT_LEFT
+ var row=Button.new();row.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS;row.text=caption;row.alignment=HORIZONTAL_ALIGNMENT_LEFT
  row.custom_minimum_size.y=52;row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
  row.mouse_filter=Control.MOUSE_FILTER_PASS;row.clip_text=true
  row.icon=load("res://assets/icons/"+icon.trim_prefix("piece:")+".svg" if icon.begins_with("piece:") else "res://assets/ui/"+icon+".svg")
@@ -278,7 +314,7 @@ func stage(title:String,subtitle:String,indices:Array,first:int):
  action(title,subtitle+" · "+str(done)+"/"+str(indices.size()),func():app._begin_training("basics" if next<6 else "tactics",next),"learn" if first==0 else "tactics")
 func show_challenges():
  screen="challenges";clear();text("Tactical challenges",38);text("Keep your king safe. Find the double attack.",17)
- action("Break the pin","Free your Haathi without exposing your Raja",func():app._begin_training("tactics",7),"tactics")
+ action("Break the pin","Free your Haathi without exposing your Raja",func():app._begin_training("tactics",7),"target")
  action("Find the fork","Attack two targets with your Ghoda",func():app._begin_training("tactics",8),"tactics")
 func show_progress():
  screen="progress";clear();text("Your academy record",38)
@@ -298,8 +334,8 @@ func open_lessons(_category:String):show_learn()
 func show_play():
  screen="play";clear();text("Play Chess",38)
  if OS.has_feature("web"):action("Play with friends","Direct invitations · private room codes",func():confirm_start(app.online.open_lobby),"swords",true)
- action("Play Computer","Choose your army and difficulty",show_computer,"play",true)
- action("Local two-player","Share this screen with a friend",func():confirm_start(app._start_local),"basics")
+ action("Play Computer","Choose your army and difficulty",show_computer,"engine",true)
+ action("Local two-player","Share this screen with a friend",func():confirm_start(app._start_local),"players")
  if not app.game.history.is_empty():button("Continue battle",app._home_play,"play")
 func confirm_start(start:Callable):
  if app.game.history.is_empty():start.call();return

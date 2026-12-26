@@ -22,9 +22,11 @@ jobs:
           cache-dependency-path: online/functions/package-lock.json
       - run: npm ci --prefix online/functions --ignore-scripts --no-audit --no-fund
       - run: node --check webapp/friends-auth.js && node --check webapp/friends.js && node --check webapp/online.js && node --check online/functions/index.cjs
+      - run: node --test webapp/test-install.cjs
       - run: npm --prefix online/functions test
       - run: npm exec --prefix online/functions -- playwright install --with-deps chromium
       - run: node online/functions/friends-browser.cjs
+      - run: node online/functions/update-browser.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: friend-lobby-review

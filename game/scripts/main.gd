@@ -1484,6 +1484,14 @@ func _build_ui() -> void:
 	study_box.add_child(_label("DEVELOPER STUDIES",14,GOLD))
 	var study_note=_label("Study buttons reset the board to a test position.",15,MUTED)
 	study_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; study_box.add_child(study_note)
+	if OS.has_feature("web"):
+		var check_updates=_button("Check for updates",func(): JavaScriptBridge.eval("window.shatranjUpdates?.check()"))
+		check_updates.icon=preload("res://assets/ui/refresh.svg")
+		check_updates.add_theme_constant_override("icon_max_width",21)
+		check_updates.add_theme_constant_override("h_separation",10)
+		check_updates.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		check_updates.add_theme_color_override("font_color",GOLD)
+		view_box.add_child(check_updates)
 	view_box.add_child(HSeparator.new()); view_box.add_child(_label("BOARD VIEW",14,GOLD))
 	var camera_help=_label("Scroll / Distance: zoom. Middle-drag: pan. Front: reset view.",14,MUTED); camera_help.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; view_box.add_child(camera_help)
 	var views:=HBoxContainer.new(); view_box.add_child(views)
