@@ -115,6 +115,9 @@ for name in ['online.js','online.css','graphics-recovery.js','friends.js','frien
 shutil.copy2(ROOT/'webapp/startup-recovery.js',DEST/'startup-recovery.js')
 shutil.copytree(ROOT/'webapp/stockfish',DEST/'stockfish',dirs_exist_ok=True)
 
+# This entry point must always reach the network, even under an old game worker.
+shutil.copy2(ROOT/'webapp/update.html',DEST/'update.html')
+
 # Installable app shell. Cache each complete release atomically so a running game
 # never mixes old HTML with new game packs. A waiting worker activates on next launch.
 import json, hashlib
@@ -126,7 +129,7 @@ html=(DEST/'index.html').read_text(encoding='utf-8')
 html=html.replace('</head>','<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#102628"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Shatranj"><link rel="stylesheet" href="install.css"><script defer src="install.js"></script><script defer src="computer.js"></script><link rel="stylesheet" href="online.css"><script defer src="online.js"></script><script defer src="friends.js"></script><script type="module" src="friends-auth.js"></script><script defer src="graphics-recovery.js"></script></head>',1)
 html=html.replace('href="index.icon.png"','href="app-icon-192.png"').replace('href="index.apple-touch-icon.png"','href="app-icon-180.png"')
 (DEST/'index.html').write_text(html,encoding='utf-8')
-assets=sorted(p.name for p in DEST.iterdir() if p.is_file() and p.name not in ['sw.js','README.md','.nojekyll'] and not p.name.startswith('.'))
+assets=sorted(p.name for p in DEST.iterdir() if p.is_file() and p.name not in ['sw.js','update.html','README.md','.nojekyll'] and not p.name.startswith('.'))
 assets+=sorted('stockfish/'+p.name for p in (DEST/'stockfish').iterdir() if p.suffix in ['.js','.wasm','.html','.txt'])
 version=hashlib.sha256(b''.join((DEST/name).read_bytes() for name in assets)).hexdigest()[:14]
 worker="const CACHE='shatranj-"+version+"';\nconst ASSETS="+json.dumps(assets)+";\n"+(ROOT/'webapp/sw-template.js').read_text(encoding='utf-8')

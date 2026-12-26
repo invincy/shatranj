@@ -16,10 +16,12 @@ class Node extends EventTarget {
 }
 
 async function start({waiting, installing, controlled = true, standalone = false,
-                      ios = false, loading = false, supported = true} = {}) {
+                      ios = false, loading = false, supported = true, offline = false} = {}) {
   const sw = new EventTarget(), reg = new EventTarget();
   const state = {sw, reg, checks: 0, reloads: 0, prompts: 0, accept: false};
   sw.controller = controlled ? new EventTarget() : null;
+  reg.scope = 'https://test.example/shatranj/';
+  sw.getRegistration = async () => reg;
   sw.register = async (url, opts) => {
     assert.equal(url, './sw.js');
     assert.equal(opts.updateViaCache, 'none');
@@ -29,21 +31,24 @@ async function start({waiting, installing, controlled = true, standalone = false
   reg.installing = installing;
   reg.update = async () => { state.checks++; };
   const window = new EventTarget(), document = new Node();
-  const navigator = {serviceWorker: supported ? sw : undefined, userAgent: ios ? 'iPhone' : ''};
+  const navigator = {onLine: !offline, serviceWorker: supported ? sw : undefined, userAgent: ios ? 'iPhone' : ''};
   window.confirm = () => { state.prompts++; return state.accept; };
   document.createElement = () => new Node();
   document.getElementById = id => id === 'status' && loading;
-  document.body = {append(card, status) {
-    Object.assign(state, {card, status, update: card['#update-now'], install: card['#install-now']});
+  document.body = {classList: {contains: () => state.inGame}, append(card, status) {
+    Object.assign(state, {card, status, checkButton: card['#check-updates'], label: card['#update-label'], update: card['#update-now'], install: card['#install-now']});
   }};
   const timers = new Map();
   const context = {
     navigator, document, window, matchMedia: () => ({matches: standalone}),
     localStorage: {getItem() {}, setItem() {}},
-    location: {reload: () => state.reloads++},
+    URL, location: {href: reg.scope, reload: () => state.reloads++},
     MutationObserver: class {
-      constructor(callback) { state.loaded = () => { loading = false; callback(); }; }
-      observe() {}
+      constructor(callback) { this.callback = callback; }
+      observe(target, options) {
+        if (options.attributes) state.menuChanged = this.callback;
+        else state.loaded = () => { loading = false; this.callback(); };
+      }
       disconnect() {}
     },
     setTimeout(fn, ms) { timers.set(ms, fn); return ms; },
@@ -86,7 +91,9 @@ test('mid-install upgrade beats iOS help and becomes available even after startu
   const worker = new EventTarget();
   const s = await start({installing: worker, ios: true, loading: true});
   fire(s.window, 'shatranj-startup-failed');
-  assert.equal(s.card.hidden, true);
+  assert.equal(s.card.hidden, false);
+  assert.equal(s.update.hidden, false);
+  assert.equal(s.label.textContent, 'Update…');
   s.reg.installing = null;
   s.reg.waiting = worker;
   fire(worker, 'statechange');
@@ -120,7 +127,8 @@ test('first install and first claim stay quiet, a subsequent tab upgrade offers 
   s.sw.controller = s.reg.waiting;
   s.reg.waiting = null;
   fire(s.sw, 'controllerchange');
-  assert.equal(s.card.hidden, true);
+  assert.equal(s.update.hidden, true);
+  assert.equal(s.checkButton.hidden, false);
   s.sw.controller = new EventTarget();
   fire(s.sw, 'controllerchange');
   assert.equal(s.api.available, true);
@@ -204,7 +212,8 @@ test('manual checks distinguish current, offline, failed, downloading and unsupp
 
 test('install prompt stays optional, installation dismissal cannot dismiss an update', async () => {
   const s = await start();
-  assert.equal(s.card.hidden, true);
+  assert.equal(s.install.hidden, true);
+  assert.equal(s.checkButton.hidden, false);
   const prompt = new Event('beforeinstallprompt', {cancelable: true});
   let count = 0;
   prompt.prompt = () => { count++; };
@@ -215,9 +224,61 @@ test('install prompt stays optional, installation dismissal cannot dismiss an up
   fire(s.install, 'click');
   await tick();
   assert.equal(count, 1);
-  assert.equal(s.card.hidden, true);
+  assert.equal(s.install.hidden, true);
+  assert.equal(s.checkButton.hidden, false);
   s.reg.waiting = new EventTarget();
   fire(s.reg, 'updatefound');
   assert.equal(s.card.hidden, false);
   assert.equal(s.update.hidden, false);
+});
+
+test('a current installed app keeps a manual check visible and checks again on Home', async () => {
+  const s = await start({standalone: true});
+  assert.equal(s.card.hidden, false);
+  assert.equal(s.checkButton.hidden, false);
+  assert.equal(s.update.hidden, true);
+  fire(s.checkButton, 'click');
+  await tick();
+  assert.match(s.status.textContent, /up to date/);
+  assert.equal(s.checks, 2);
+  s.clock += 31000;
+  s.inGame = true;
+  s.menuChanged();
+  assert.equal(s.checks, 2);
+  s.inGame = false;
+  s.menuChanged();
+  await tick();
+  assert.equal(s.checks, 3);
+});
+
+test('slow updates stay visible from detection through failure, retry and readiness', async () => {
+  const worker = new EventTarget();
+  const s = await start({installing:worker, standalone:true});
+  assert.equal(s.update.hidden, false);
+  assert.equal(s.checkButton.hidden, true);
+  assert.match(s.label.textContent, /Update/);
+  fire(s.update, 'click');
+  assert.match(s.status.textContent, /Downloading/);
+  assert.equal(s.prompts, 0);
+  worker.state = 'redundant';
+  s.reg.installing = null;
+  fire(worker, 'statechange');
+  assert.equal(s.label.textContent, 'Retry update');
+  s.reg.update = async () => { s.reg.installing = new EventTarget(); fire(s.reg, 'updatefound'); };
+  fire(s.update, 'click');
+  await tick();
+  assert.equal(s.update.hidden, false);
+  s.reg.waiting = s.reg.installing;
+  s.reg.installing = null;
+  fire(s.reg.waiting, 'statechange');
+  assert.equal(s.label.textContent, 'Update');
+  assert.equal(s.update.disabled, false);
+  assert.equal(s.prompts, 0);
+});
+
+test('a ready offline update remains available after a cold restart', async () => {
+  const s = await start({offline:true, waiting:new EventTarget(), standalone:true});
+  assert.equal(s.update.hidden, false);
+  assert.equal(s.checks, 0);
+  assert.equal(s.api.available, true);
 });
