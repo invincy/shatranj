@@ -7,6 +7,11 @@ const RANK_COLOR=Color("80edbd")
 # rank has no arrowhead: the lesson is naming a place, not making a move.
 class StudyInk extends Ink:
  func mark(square:int,color:Color,kind:String):
+  if kind=="spoken":
+   # A narrow ring leaves both the model and the printed file/rank legible.
+   ring(square,.395,.49,Color(EDGE,.94))
+   ring(square,.414,.472,color)
+   return
   if kind=="file" or kind=="rank":
    var along:=Vector3.FORWARD if kind=="file" else Vector3.RIGHT
    var side:=along.cross(Vector3.UP)
@@ -87,6 +92,8 @@ func describe(routes:Array,frames:Array,cue:Array):
    if study.rank>=0:frames.append([study.rank*8,RANK_COLOR,"rank"])
    for square in study.opposite:frames.append([square,RANK_COLOR,"study"])
    for square in study.focus_squares:frames.append([square,FILE_COLOR,"study"])
+   for square in study.emphasis:
+    frames.append([square,Color("fff4bd") if square<48 else Color("abffde"),"spoken"])
    if study.route.size()>=2:routes.append([study.route,Ink.GOLD])
   return
  var lesson=t.Lessons.LESSONS[t.index]

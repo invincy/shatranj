@@ -274,7 +274,7 @@ func narration_selector():
    choice.add_theme_color_override("font_"+state+"_color",hud.INK)
   choice.pressed.connect(app.academy.set_language.bind(code))
   row.add_child(choice)
- var note=app._label("Know your army uses your device voice. Moves, castling, pins and forks use Hinglish.",12,Color("b9ccc4"))
+ var note=app._label("Moves, castling, pins and forks use Hinglish.",12,Color("b9ccc4"))
  note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
  panel.add_child(note)
 func academy_row(caption:String,callback:Callable,icon:String,parent:VBoxContainer)->Button:

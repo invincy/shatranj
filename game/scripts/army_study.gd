@@ -1,6 +1,7 @@
 extends RefCounted
 ## A step stays on the board until the learner finds the square or piece.
 ## Square IDs are a1=0. The opening board is never moved to answer a question.
+const Narration=preload("res://scripts/academy_narration.gd")
 const GU=preload("res://assets/fonts/NotoSansGujarati.ttf")
 const HI=preload("res://assets/fonts/NotoSansDevanagari.ttf")
 const SETUP=18
@@ -31,6 +32,8 @@ var revision:=0
 var cue:=0
 var selected_role:=""
 var labels:Dictionary={}
+var emphasis:Array=[]
+var hinted:=false
 var device_requested:=false
 var reader_started:=false
 var gu:=false
@@ -60,11 +63,12 @@ func start(t):
  show(t)
 
 func reset_guide():
- focus_squares=[];opposite=[];route=[];labels={}
+ focus_squares=[];opposite=[];route=[];labels={};emphasis=[];hinted=false
  file=-1;rank=-1
  revision+=1
 
 func show(t):
+ t.voice.stop()
  reset_guide()
  reveal_time=0.0
  cue=FIRST_CUE[t.index]+step
@@ -80,6 +84,8 @@ func show(t):
  t.portrait_space.visible=not selected_role.is_empty()
  t.portrait_view.visible=t.portrait_space.visible
  if t.portrait_view.visible:t.portrait_view.show_piece(selected_role,focus_squares[0])
+ # Prepare the hidden portrait before starting the continuous c3 / queen cue.
+ elif cue==5:t.portrait_view.show_piece("Q",3)
  t.progress_meter.max_value=LENGTH[t.index]
  t.progress_meter.value=step+1
  t.progress_caption.text="%d / %d steps"%[step+1,LENGTH[t.index]]
@@ -116,7 +122,7 @@ const CAPTIONS={
  4:["ऊँट को c1 पर ही रहने दो। file c में नीचे से तीसरा square खोजो।","ઊંટને c1 પર જ રહેવા દો. file c પર નીચેથી ત્રીજું square શોધો."],
  6:["रानी के ठीक पास।\nWhite e1 · Black e8","રાણીની બાજુમાં.\nWhite e1 · Black e8"],
  13:["एक घोड़ा और दो प्यादे\n3 + 1 + 1 = 5 points","એક ઘોડો અને બે પ્યાદાં\n3 + 1 + 1 = 5 points"],
- 14:["करीब 5 points। सिर्फ़ ज़्यादा points से जीत नहीं मिलती।","આશરે 5 points. ફક્ત વધારે pointsથી જીત મળતી નથી."],
+ 14:["करीब 5 points।\nजीत की गारंटी नहीं।","આશરે 5 points.\nજીત પાકી નથી."],
  15:["मोहरे बीच की ओर लाओ।","મહોરાંને મધ્ય તરફ લાવો."],
  16:["c4 के ऊँट का निशाना f7 है।","c4ના ઊંટનું નિશાન f7 છે."],
  17:["राजा प्यादे को आगे बढ़ने में मदद करता है।","રાજા પ્યાદાને આગળ વધવામાં મદદ કરે છે."]
@@ -155,7 +161,7 @@ func setup_step(t):
   5:
    # First acknowledge c3 on the unchanged board, then shift to the queens.
    focus_squares=[18];file=2;rank=2
-   reveal_time=1.6;labels={18:"c3"}
+   reveal_time=Narration.QUEENS_AT[t.story.language];labels={18:"c3"}
    card(t,"Correct  ·  c3","File c meets rank 3 here.","Now find the queens.","अब रानी को देखो।","હવે રાણીને જુઓ.")
   6:
    selected_role="K";opposite=[60];file=4;labels={4:"e1",60:"e8"}
@@ -169,7 +175,6 @@ func queens(t):
  selected_role="Q"
  card(t,name_for("Q"),"On her own colour\nWhite d1 · light\nBlack d8 · dark","Tap your queen.","अपनी रानी चुनो।","તમારી રાણી પસંદ કરો.")
  t.portrait_view.show();t.portrait_space.show()
- t.portrait_view.show_piece("Q",3)
  if device_requested:replay(t)
  t.lesson_scroll.scroll_vertical=0
  t.layout()
@@ -218,6 +223,7 @@ func stage_step(t):
   2:card(t,"Endgame","Your king can help the pawn advance.","Tap the king on d four.","d4 पर राजा चुनो।","d4 પર રાજા પસંદ કરો.")
 
 func hint(t):
+ hinted=true;emphasis=[];t.study_action.show()
  if cue==4:
   file=2;rank=2;focus_squares=[18]
   t.feedback.text="file c અને rank 3 જ્યાં મળે છે ત્યાં ટૅપ કરો." if gu else "जहाँ file c और rank 3 मिलें वहाँ टैप करो।"
@@ -225,10 +231,11 @@ func hint(t):
   focus_squares=[0,7]
   t.feedback.text="તમારા ખૂણામાં જુઓ. કયું મહોરું પાંચ પ્યાદાં જેટલું છે?" if gu else "अपने दोनों कोनों में देखो। कौन सा मोहरा पाँच प्यादों के बराबर है?"
  else:
-  t.study_action.text=("ફરી જુઓ. " if gu else "फिर देखो। ")+("Tap "+t.app.Rules.square_name(squares[0])+".")
+  var square=t.app.Rules.square_name(squares[0])
+  t.study_action.text=("ફરી જુઓ. %s પર ટૅપ કરો." if gu else "फिर देखो। %s पर टैप करो।")%square
  revision+=1
  t.lesson_scroll.scroll_vertical=0
- if not t.voice.reader_pending() and not t.voice.player.playing:
+ if device_requested and not t.voice.reader_pending() and not t.voice.player.playing:
   var english="Try "+t.app.Rules.square_name(squares[0])+"."
   if cue==4:english="Look where file C meets rank three."
   if cue==13:english="Look at your two corners."
@@ -247,11 +254,26 @@ func spoken(text:String,locale:String)->String:
  return text.replace(" · ",", ").replace(" / ",". ").replace("\n",". ").replace("..",".")
 
 func replay(t):
+ if hinted and not t.complete:
+  # A fresh attempt should not keep an answer exposed by a hint.
+  show(t)
+  return
  t.voice.stop()
  device_requested=false;reader_started=false
+ emphasis=[];hinted=false;revision+=1
+ t.study_action.visible=not t.complete
+ if t.complete and cue!=14:return
  if t.LessonVoice.muted or t.app.sound.muted:return
- var path="res://assets/audio/army/%s/%02d.mp3"%[t.story.language,cue]
- if (not t.complete or cue==14) and ResourceLoader.exists(path) and t.voice.play_file(path):return
+ var path=Narration.path(t.story.language,cue)
+ if ResourceLoader.exists(path) and t.voice.play_file(path):
+  # Replaying the combined line returns to its c3 confirmation first.
+  if cue==5 and reveal_time<=0:
+   reset_guide();selected_role=""
+   setup_step(t);present_board(t)
+   t.portrait_view.hide();t.portrait_space.hide()
+   t.layout()
+  if not t.complete:t.study_action.hide()
+  return
  var english=reader_en
  var local=reader_text
  if cue==5 and reveal_time>0:
@@ -262,6 +284,15 @@ func replay(t):
 
 func update(t,delta:float):
  var caption="Voice"
+ var playing:bool=t.voice.player.playing
+ var seconds:float=t.voice.player.get_playback_position() if playing else 0.0
+ if not hinted and not t.complete:
+  var targets=Narration.emphasis(cue,t.story.language,seconds) if playing else []
+  if targets!=emphasis:
+   emphasis=targets;revision+=1
+  if not device_requested:
+   t.study_action.visible=not playing or seconds>=Narration.ASK[t.story.language][cue]
+ if playing:caption="Gujarati" if gu else "Hindi"
  if t.LessonVoice.muted or t.app.sound.muted:caption="Muted"
  elif device_requested:
   if t.voice.reading:
@@ -271,14 +302,15 @@ func update(t,delta:float):
  var voice_label=t.voice_mute.get_meta("caption")
  if voice_label.text!=caption:voice_label.text=caption
  if reveal_time>0:
-  reveal_time-=delta
+  if playing:reveal_time=Narration.QUEENS_AT[t.story.language]-seconds
+  else:reveal_time-=delta
   if t.voice.reader_pending():reveal_time=maxf(.01,reveal_time)
-  if reveal_time<=0:queens(t)
+  if reveal_time<=0:
+   queens(t)
+   if playing:t.study_action.hide()
 
 func tap(t,square:int):
- if reveal_time>0:
-  queens(t)
-  return
+ if reveal_time>0:return
  if square not in squares:
   hint(t)
   return
@@ -302,8 +334,11 @@ func tap(t,square:int):
   replay(t)
  elif t.index==SETUP:
   card(t,"Board ready","You can read the board. Next, meet your 16 pieces.","Meet your army.","अब अपनी सेना से मिलो।","હવે તમારી સેનાને મળો.")
-  replay(t)
+  t.feedback.text="હવે તમારાં 16 મહોરાંને મળો." if gu else "अब अपने 16 मोहरों से मिलो।"
+  t.study_action.hide()
+  device_requested=false
  else:
   card(t,"Well done!","Opening, middlegame, endgame. All three stages complete.","Return to the Academy.","अकादमी में वापस जाओ।","એકેડેમીમાં પાછા જાઓ.")
-  replay(t)
+  t.feedback.text="ત્રણેય તબક્કા પૂરા થયા." if gu else "खेल के तीनों चरण पूरे हुए।"
+  device_requested=false
  t.lesson_scroll.scroll_vertical=0

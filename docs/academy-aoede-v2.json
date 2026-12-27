@@ -1,0 +1,247 @@
+{
+  "version": 2,
+  "speaker": "Aoede",
+  "finalSpeed": 1.1,
+  "playbackRate": 1,
+  "gameDirectory": "res://assets/audio/army/{language}/{cue}.mp3",
+  "clips": {
+    "hi01": {
+      "text": "हमारी केसरिया सेना White है। सामने वाली हरी सेना Black है। नीचे दाईं ओर हल्का square रखो। बाईं ओर गहरा square है, ए वन। ए वन पर टैप करो।",
+      "jobId": "vo_bd3d767defa02cdfd7a3ce5f6b7c9820f908f485cf20dbde4312c2fdc590665f",
+      "sha256": "ccde68279822d242bd441fc808731259a4034c04f7db80400eee89dea997c6b0",
+      "bytes": 234764,
+      "durationSeconds": 11.641958333333333
+    },
+    "gu01": {
+      "text": "આપણી કેસરી સેના White છે. સામેની લીલી સેના Black છે. નીચે જમણી બાજુ હલકો square રાખો. ડાબી બાજુ ઘેરો square છે, એ વન. એ વન પર ટૅપ કરો.",
+      "jobId": "vo_3224e73ee7eb7a0b2d8bbed6e1e1eaf376119a9bcdc28d9291c98e9fdb12cc69",
+      "sha256": "eeb64673187682060d341bddb3b8b1fd45520c2d4f31a6d700c03bf0ce49809e",
+      "bytes": 243404,
+      "durationSeconds": 12.090541666666667
+    },
+    "hi02": {
+      "text": "नीचे ए से एच तक के letters देखो। हर सीधी खड़ी लाइन एक file है। ए वन से एक square दाएँ देखो। ये है बी वन। इसे टैप करो।",
+      "jobId": "vo_85cf3208ee386cd3f66599274d9379c5d59b463423e36c2c655065c475862e6c",
+      "sha256": "deaa12fcc076c50e6ced5b49aba665732c3650a5c84a2c9738ae8434f0730537",
+      "bytes": 228524,
+      "durationSeconds": 11.347958333333333
+    },
+    "gu02": {
+      "text": "નીચે એ થી એચ સુધીના letters જુઓ. દરેક ઊભી લાઇન એક file છે. એ વનથી એક square જમણી બાજુ જુઓ. આ છે બી વન. એના પર ટૅપ કરો.",
+      "jobId": "vo_8649ea4b66e6042db6a8e527dc86127edaa373b7ef7687fd4d0fabb9599b75d2",
+      "sha256": "84d6e33440530428142b6fdecfc266b513064b46cf255a8e6f1c6bd3a8b183e9",
+      "bytes": 254444,
+      "durationSeconds": 12.628333333333334
+    },
+    "hi03": {
+      "text": "आड़ी लाइन को rank कहते हैं। वाइट की तरफ़ से एक से आठ तक गिनो। पहले letter, फिर number। सी वाली file और पहली rank जहाँ मिलें, वहाँ सी वन पर टैप करो।",
+      "jobId": "vo_0558c733f7210e533001f318a1b390dd8c3cf85471204fec66b884907622ad44",
+      "sha256": "7a272a27fc960accdf6bc9b1667abe14e9ce5f1919657e4113ea14efddcd6a91",
+      "bytes": 249164,
+      "durationSeconds": 12.36575
+    },
+    "gu03": {
+      "text": "આડી લાઇનને rank કહેવાય. વાઇટ તરફથી એકથી આઠ સુધી ગણો. પહેલાં letter, પછી number. સી વાળી file અને પહેલી rank જ્યાં મળે, ત્યાં સી વન પર ટૅપ કરો.",
+      "jobId": "vo_a6135e18eb68f7b207d2d15e225ec0d2db1a930f98b7dc5882918b39a12686a0",
+      "sha256": "35c9b1e5008389caf1f3ffac27fb41a3783b9d4360dfef5629547936f31bc0d9",
+      "bytes": 248684,
+      "durationSeconds": 12.347166666666666
+    },
+    "hi04": {
+      "text": "अब तुम्हारी बारी। सी वाली file पर नीचे से तीसरा square ढूँढो। उस पर टैप करो।",
+      "jobId": "vo_ce848f21c4cb3ccf72a30e6c248fd9b2dfeb333962d24762d93f156a083b66fe",
+      "sha256": "b4e4e80903ed6a356b0ee970f78ffc0ba24d9f6e663636aa85ba2e5372454014",
+      "bytes": 128684,
+      "durationSeconds": 6.348
+    },
+    "gu04": {
+      "text": "હવે તમારો વારો. સી વાળી fileમાં નીચેથી ત્રીજું square શોધો. એના પર ટૅપ કરો.",
+      "jobId": "vo_7e86481ad408accdbef66f1a74aa23e6899ad1be2e33b196ec066b678ea98f95",
+      "sha256": "96c2aa4dccd7b7cdaccc91fa461bed45387bdd83c6d58b204b78e50cdd6a6726",
+      "bytes": 134924,
+      "durationSeconds": 6.664666666666666
+    },
+    "hi05": {
+      "text": "सही! ये है सी थ्री। रानी कहाँ खड़ी होगी? वाइट की queen हल्के डी वन पर, और ब्लैक की queen गहरे डी एट पर। अपनी रानी पर टैप करो।",
+      "jobId": "vo_12e9c6df8741e5c02b18126b43c7f08f83c4e90463e3b43d0c48d588a42995f0",
+      "sha256": "16790d3c68b3637f2e11712cd532933098e883408d1aa5623c505a32c4c337e1",
+      "bytes": 242924,
+      "durationSeconds": 12.049958333333333
+    },
+    "gu05": {
+      "text": "સાચું! આ છે સી થ્રી. રાણી ક્યાં ઊભી રહેશે? વાઇટની queen હલકા ડી વન પર, અને બ્લૅકની queen ઘેરા ડી એઇટ પર. તમારી રાણી પર ટૅપ કરો.",
+      "jobId": "vo_23b951567ecd6ef36779b7ab8708afec7a3eb910a02477521ac8796f7f9f4284",
+      "sha256": "b0aba9bd31f7084ea3ea062fb2d3eb24c5a290c19674d967f432c99c0a94bae0",
+      "bytes": 225164,
+      "durationSeconds": 11.175333333333333
+    },
+    "hi06": {
+      "text": "रानी के पास राजा। वाइट का king ई वन पर, ब्लैक का ई एट पर। अपने राजा को टैप करो।",
+      "jobId": "vo_727bb08fb6f691d4fa9a3d11649186ed7bb4ec26b523fea82fb3cc21d1d7216a",
+      "sha256": "d26f25b15e0e685a937c7ad320dab23af492c16635e1a77146814747b8aa79fc",
+      "bytes": 176204,
+      "durationSeconds": 8.719208333333333
+    },
+    "gu06": {
+      "text": "રાણીની બાજુમાં રાજા. વાઇટનો king ઈ વન પર, બ્લૅકનો ઈ એઇટ પર. તમારા રાજા પર ટૅપ કરો.",
+      "jobId": "vo_d91c9a99e56485f8cd61a0c1e84eef888b97b52ac7f2bc75be8123413e6c67ca",
+      "sha256": "9a3a8bec084b413281d69a951ea11a3e96a2eb37fda6c755d1b3f3cdd6682a93",
+      "bytes": 169484,
+      "durationSeconds": 8.380916666666666
+    },
+    "hi07": {
+      "text": "दोनों तरफ़ सोलह सोलह मोहरे। कुल बत्तीस। तुम्हारी दूसरी rank पर आठ प्यादे हैं। सामने वाले आठ प्यादे सातवीं rank पर हैं। हर pawn की कीमत करीब एक point है। एक प्यादा चुनो।",
+      "jobId": "vo_c72e0b4e90f671024fed1746e8439a7ec9578dd9416266a0746c8e12d7e607a2",
+      "sha256": "195c818aaccfc8cfd767094c280e41d2b9f24f3804c42da42fd9fd85be884e11",
+      "bytes": 267404,
+      "durationSeconds": 13.281666666666666
+    },
+    "gu07": {
+      "text": "બંને બાજુ સોળ સોળ મહોરાં. કુલ બત્રીસ. તમારી બીજી rank પર આઠ પ્યાદાં છે. સામેના આઠ પ્યાદાં સાતમી rank પર છે. દરેક pawnની કિંમત આશરે એક point છે. એક પ્યાદું પસંદ કરો.",
+      "jobId": "vo_7af18d58bd0096e9ae93e5a1939c2bee25c38bc60ae3b9f9d44c4161e33a590f",
+      "sha256": "2402f6a863cc55d85c8fea61989e1755e1567eed5f5affdf126a0f179b7ee194",
+      "bytes": 274124,
+      "durationSeconds": 13.609958333333333
+    },
+    "hi08": {
+      "text": "ये घोड़ा है, यानी knight। बी वन और जी वन पर दो घोड़े। हर एक करीब तीन points का। किसी एक को टैप करो।",
+      "jobId": "vo_5897b3262bd7de72448da5669547cb0957783fb1df08c6cab1d11272535a56fc",
+      "sha256": "ceade98b19e5459797b0f3e8f4778631afbae3e8ec835650055bc7b99d24b576",
+      "bytes": 181004,
+      "durationSeconds": 8.965708333333334
+    },
+    "gu08": {
+      "text": "આ ઘોડો છે, એટલે કે knight. બી વન અને જી વન પર બે ઘોડા. દરેકના આશરે ત્રણ points. કોઈ એક પર ટૅપ કરો.",
+      "jobId": "vo_70efb1267ad67c53d5d80adc3a6e44a0be138c3963da979f101e5410cb886f86",
+      "sha256": "770d9f20d85aae50cdbd7a06eff4da272085a9e5f8e772d0c16500536fe56a3e",
+      "bytes": 176684,
+      "durationSeconds": 8.74575
+    },
+    "hi09": {
+      "text": "ऊँट को bishop कहते हैं। सी वन और एफ वन पर दो ऊँट। हर एक करीब तीन points का। एक ऊँट चुनो।",
+      "jobId": "vo_2e271ae2b7204b171affecaee71ef4484c4798878dbefb4b730270eb0a72160c",
+      "sha256": "cad701d14720841a63d239d17f0d3ef8e337d5209dd392facd182f78ca4e6801",
+      "bytes": 169484,
+      "durationSeconds": 8.398625
+    },
+    "gu09": {
+      "text": "ઊંટને bishop કહેવાય. સી વન અને એફ વન પર બે ઊંટ. દરેકના આશરે ત્રણ points. એક ઊંટ પસંદ કરો.",
+      "jobId": "vo_6e2547a02e977d39a432ba522b2829faa42c7645f1e3a8c32e5867143d0f4f88",
+      "sha256": "399969ce75968939bc7cdca0c125d2551ffcaf5cc484d8604c3cf787ffd0f7c5",
+      "bytes": 166124,
+      "durationSeconds": 8.226083333333333
+    },
+    "hi10": {
+      "text": "दोनों कोनों पर हाथी, यानी rook। ए वन और एच वन पर। दोनों में से हर एक करीब पाँच points का। एक हाथी चुनो।",
+      "jobId": "vo_8dc4a6e4060abec9302fd473c4faa97c2741833300d059cc7ff7a4fafd80a194",
+      "sha256": "b8b16658a68984110f2b793637e5307926c16f3881256a6df3c66127ba03a1db",
+      "bytes": 185324,
+      "durationSeconds": 9.176833333333333
+    },
+    "gu10": {
+      "text": "બંને ખૂણે હાથી, એટલે કે rook. એ વન અને એચ વન પર. દરેકના આશરે પાંચ points. એક હાથી પસંદ કરો.",
+      "jobId": "vo_186570d03525b228ab89717b17ca278ab1d885bc339445c988ff167e03571758",
+      "sha256": "07664f2e08b8b54a4f8e76cce758733e858dbff01012b0764e1a061850587a07",
+      "bytes": 192044,
+      "durationSeconds": 9.505958333333334
+    },
+    "hi11": {
+      "text": "तुम्हारी एक ही रानी है। डी वन वाली queen। अकेली करीब नौ points की! उसे ढूँढो और टैप करो।",
+      "jobId": "vo_6e4bb122cd86060c7daa1df6b836cd24234fee326c9eb98cc3524da684d281bc",
+      "sha256": "dd32eadea891a6e0a3ed96571b0d1aafb9dde3ffa27b1eec694d863c4febfe18",
+      "bytes": 157484,
+      "durationSeconds": 7.782041666666666
+    },
+    "gu11": {
+      "text": "તમારી એક જ રાણી છે. ડી વન વાળી queen. એકલી જ આશરે નવ pointsની! એને શોધીને ટૅપ કરો.",
+      "jobId": "vo_33f70aed88a3aeb293ac5920b9c29263d58b2ffea3cecc54bf928c8831858ac3",
+      "sha256": "83e92d48c790fc54fe3c6245f0cf7b6790d2d63fea5bd8d872e3f0ba71cbcce8",
+      "bytes": 152684,
+      "durationSeconds": 7.541125
+    },
+    "hi12": {
+      "text": "ई वन पर तुम्हारा इकलौता राजा। King को points में नहीं गिनते। उसे checkmate से बचाना है। राजा पर टैप करो।",
+      "jobId": "vo_73cf900b0d84873beda961852bf540c31948f484eca5ca6e2161d5e47ba407ef",
+      "sha256": "c376ce3d21cd1d9d318433254a6c874af133ac1903dbee94a769905c0dd9818f",
+      "bytes": 160364,
+      "durationSeconds": 7.940166666666666
+    },
+    "gu12": {
+      "text": "ઈ વન પર તમારો એકમાત્ર રાજા. Kingને pointsમાં ગણતા નથી. એને checkmateથી બચાવવાનો છે. રાજા પર ટૅપ કરો.",
+      "jobId": "vo_f023b62684c68e971c6a84d25bb63adb60782f666d343db743df35689c330a20",
+      "sha256": "04bdaa0ab0238c9a574a5af3d97fcb20f7c46ab93a06604c88fbfdbe15690aac",
+      "bytes": 165644,
+      "durationSeconds": 8.185958333333334
+    },
+    "hi13": {
+      "text": "छोटी सी पहेली। एक घोड़ा और दो प्यादे। तीन, एक और एक, कुल पाँच। तुम्हारा कौन सा एक मोहरा करीब इतने points का है? उसे टैप करो।",
+      "jobId": "vo_6aa7a78a36aafee120d766cc77d0715ba5f626562407a96dcb7fa4f228412f23",
+      "sha256": "7d263bb5d5344e14f04abc42a563b0bff6bca29d5af2f0ef5d25859c27567b1e",
+      "bytes": 238124,
+      "durationSeconds": 11.829125
+    },
+    "gu13": {
+      "text": "એક નાનો કોયડો. એક ઘોડો અને બે પ્યાદાં. ત્રણ, એક અને એક, કુલ પાંચ. તમારું કયું એક મહોરું આશરે એટલા pointsનું છે? એના પર ટૅપ કરો.",
+      "jobId": "vo_651afc02a792552a831f2be0a86efce7d6b8504c97261aefff85706a29d7ab08",
+      "sha256": "dd818795be75a8b6bf10729d994b3111fee225bfea32e9ee1bee0ad8678c780a",
+      "bytes": 255404,
+      "durationSeconds": 12.673958333333333
+    },
+    "hi14": {
+      "text": "सही! हाथी। ये points तुलना के लिए हैं। ज़्यादा points से जीत पक्की नहीं होती।",
+      "jobId": "vo_d1da8ade17a38dba254509680788ba8085a4dfc7666cd8167a813275014ea770",
+      "sha256": "c7b80cd569275ebefb141e0ba5acff71c0e70cdbe1e4fb19c8bca75992be7306",
+      "bytes": 142124,
+      "durationSeconds": 7.015666666666666
+    },
+    "gu14": {
+      "text": "સાચું! હાથી. આ points સરખામણી માટે છે. વધારે points હોય એટલે જીત પાકી એવું નથી.",
+      "jobId": "vo_b6f47289682b18f6ce94978d3c3117a7ab5003aedda7ab4f3893c6d7bdf6daba",
+      "sha256": "08762ee746ca9c02a701f919308d51c33c6ece9a71562413dd77a8e9e247e936",
+      "bytes": 170924,
+      "durationSeconds": 8.464791666666667
+    },
+    "hi15": {
+      "text": "शुरुआत है opening। अपने मोहरों को खेल में लाओ। कौन सा घोड़ा बीच की ओर कूद सकता है? उसे चुनो।",
+      "jobId": "vo_60f3889237c456d66098a2f85289fa4736bdb0489d466f09d7021dda1201afe7",
+      "sha256": "dd68826b3b9431aa21bb5ead33729aea3babda41db5ca6ce10dabe3495499042",
+      "bytes": 153164,
+      "durationSeconds": 7.582083333333333
+    },
+    "gu15": {
+      "text": "શરૂઆત છે opening. તમારાં મહોરાંને રમતમાં લાવો. કયો ઘોડો મધ્ય તરફ કૂદી શકે છે? એને પસંદ કરો.",
+      "jobId": "vo_790c5c254e8484818b69416d32b84d6cdc8b6b5d0c1f0721aaf170c425fda11e",
+      "sha256": "689298f14a64ed8e16a6414ed5dfa0b7b85e2cba570e9db9adc90bddbe7c6f6f",
+      "bytes": 162284,
+      "durationSeconds": 8.034416666666667
+    },
+    "hi16": {
+      "text": "अब है middlegame। मोहरे मिलकर हमला करते हैं। देखो, सी फोर से एफ सेवन पर किसकी नज़र है? उस ऊँट को टैप करो।",
+      "jobId": "vo_32f364d49eadec99434b67d266842ff6fad6293912a765dfb94c167bb38e2b3f",
+      "sha256": "7e3108409ad9210d135dc2eba920dd29fba0613d37386c75c1c922af9f817b4f",
+      "bytes": 184844,
+      "durationSeconds": 9.154416666666666
+    },
+    "gu16": {
+      "text": "હવે છે middlegame. મહોરાં સાથે મળીને હુમલો કરે છે. જુઓ, સી ફોરથી એફ સેવન પર કોની નજર છે? એ ઊંટ પર ટૅપ કરો.",
+      "jobId": "vo_6fdd27ac8cefea1be469370aea2d9d39bc679e4ecde467efec40244b709ecdbb",
+      "sha256": "d3ac2b3425b4bb8f182439f2daa9019d604593cdb75835deb6d71304d9e42ca2",
+      "bytes": 192524,
+      "durationSeconds": 9.548833333333333
+    },
+    "hi17": {
+      "text": "अब कम मोहरे बचे हैं। ये है endgame। राजा भी प्यादे को आगे बढ़ने में मदद कर सकता है। डी फोर पर अपने राजा को चुनो।",
+      "jobId": "vo_8246e72e0cc24a8ee28553e0a4cf33d9b482d46c7000cda79a7db592fc8fb1c6",
+      "sha256": "627091c4d37a61e5c465f7f70d494b241adba927b1df903cac8c168a22c1fb6f",
+      "bytes": 188684,
+      "durationSeconds": 9.350583333333333
+    },
+    "gu17": {
+      "text": "હવે ઓછાં મહોરાં બાકી છે. આ છે endgame. રાજા પણ પ્યાદાને આગળ વધવામાં મદદ કરી શકે છે. ડી ફોર પર તમારા રાજાને પસંદ કરો.",
+      "jobId": "vo_f8d16fc6c38af94c52b624095fbcc99ff9a277682a332786eedf632efc282a2a",
+      "sha256": "0ade42d269d762b728e97353eaabef309cb3fba206e2318dae9aac409278bb38",
+      "bytes": 196844,
+      "durationSeconds": 9.764458333333334
+    }
+  }
+}

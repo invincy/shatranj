@@ -136,7 +136,7 @@ func _ready():
  guidance=preload("res://scripts/tutorial_guidance.gd").new();guidance.training=self;add_child(guidance)
  load_lesson(start_index if start_index in available else (7 if category=="tactics" else available[0]))
 func replay_lesson():
- if index>=16:study.replay(self)
+ if index>=16 and (not complete or study.cue==14):study.replay(self)
  else:load_lesson(index)
 
 func layout():
