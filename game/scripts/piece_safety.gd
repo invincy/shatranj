@@ -20,7 +20,6 @@ var feedback_routes:Array=[]
 func start(t):
  level=t.index-10;stage="explain";exercise=0;score=0;solved=0;round_number=0
  t.portrait_view.hide();t.portrait_space.hide()
- t.language_button.show();t.language_button.text="GU" if t.story.language=="hi" else "HI"
  t.hint_button.hide();t.shot_active=false;t.set_camera_stage("board");t.fit_board(74.0)
  t.voice.player.finished.connect(narration_finished.bind(t),CONNECT_ONE_SHOT)
  if level==5:

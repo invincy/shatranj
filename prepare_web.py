@@ -106,6 +106,8 @@ html=html.replace('src="index.js"','src="index.js?v=mobile-11a"')
 print(f'Browser package ready: engine {len(compressed)/1048576:.1f} MB compressed, {wasm.stat().st_size/1048576:.1f} MB decoded')
 
 (DEST/'audio-credits.txt').write_bytes((ROOT/'game/AUDIO_CREDITS.txt').read_bytes())
+font_licenses=sorted((ROOT/'game/assets/fonts').glob('*-OFL.txt'))
+(DEST/'font-licenses.txt').write_text('\n\n'.join(f.stem+'\n'+f.read_text(encoding='utf-8') for f in font_licenses),encoding='utf-8',newline='\n')
 
 assert all(p.stat().st_size<=25*1024*1024 for p in DEST.iterdir() if p.is_file())
 print(f'Game data: {len(pack_bytes)/1048576:.1f} MB in {len(pack_parts)} chunks; all hosted files below 25 MiB')

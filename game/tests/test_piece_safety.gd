@@ -9,6 +9,12 @@ func check(ok:bool,message:String):
  if not ok:failures+=1;push_error(message)
 func frames(count:=4):
  for i in range(count):await process_frame
+func select_language(language:String):
+ var choice=app.home_menu.content.get_node("Narration/Choices/"+language)
+ choice.button_pressed=true;choice.pressed.emit()
+func check_recording(t,language:String):
+ var expected="res://assets/audio/narration-1_1/stop-losing-pieces/%02d_%s.mp3"%[t.index-9,language]
+ check(t.story.language==language and t.voice.player.playing and t.voice.player.stream.resource_path==expected,"Academy choice starts "+expected)
 func settle():
  for i in range(80):
   if app.busy:app._skip()
@@ -73,13 +79,15 @@ func run():
  print("PASS all 20 positions, legal solutions, alternate knight moves and exchange economics")
  app=load("res://scripts/main.gd").new();app.intro_enabled=false;app.academy.path="user://piece-safety-test.cfg";root.add_child(app);await frames()
  app.academy.completed.clear();var original=app.game
- check(app.academy.lesson_count()==18,"Safety and army lessons coexist")
+ check(app.academy.lesson_count()==19,"Safety and army lessons coexist")
  app._show_academy();await frames()
  check(app.home_menu.academy_groups.has("Stop Losing Pieces"),"Chapter in Academy")
+ select_language("hi")
  app.home_menu.toggle_academy("Stop Losing Pieces")
  check(app.home_menu.academy_groups["Stop Losing Pieces"].get_child_count()==6,"Five lessons and assessment rows")
  for index in range(10,15):
-  app._begin_training("safety",index);await frames();var t=app.training
+  app.home_menu.open_lesson(index);await frames();var t=app.training
+  check_recording(t,"hi")
   check(t.index==index and t.available==[10,11,12,13,14,15],"Correct chapter routing")
   check(app.academy.count([10,11,12,13,14,15])==index-10,"No demonstration XP")
   t.advance();await settle()
@@ -100,7 +108,9 @@ func run():
   app._show_academy();await frames()
   check(app.game==original,"Original match restored after lesson")
  print("PASS five complete lessons with interactive independent practice")
- app._begin_training("safety",15);await frames();var t=app.training;t.advance();await frames()
+ app.home_menu.open_lesson(15);await frames();var t=app.training
+ check_recording(t,"hi")
+ t.advance();await frames()
  for item in range(5):
   if item<2:t.safety.hint(t)
   await solve()
@@ -117,10 +127,12 @@ func run():
  check(reload.count([10,11,12,13,14,15])==6 and reload.xp()==150,"Completion survives reload, XP once per lesson")
  var previous_xp=app.academy.xp();app.academy.finish(15);check(app.academy.xp()==previous_xp,"Replay cannot duplicate XP")
  app._show_academy();await frames();check(app.game==original,"Assessment restores match")
- # Exit/replay/language while narration or animation is active must cancel stale work.
- app._begin_training("safety",10);await frames();t=app.training
- t.language_button.pressed.emit();check(t.story.language=="gu","Gujarati toggle restarts same lesson")
+ # Choose Gujarati once in the Academy. Switching lessons keeps the same voice.
+ select_language("gu")
+ app.home_menu.open_lesson(10);await frames();t=app.training
+ check_recording(t,"gu")
  t.load_lesson(11);await frames();check(t.safety.level==1 and not t.complete,"Changing lesson resets chapter state")
+ check_recording(t,"gu")
  t.advance();await process_frame;app._show_academy();await frames(20)
  check(app.game==original and not app.busy and not is_instance_valid(app.training),"Exit during demonstration preserves match")
  app.queue_free();await frames()

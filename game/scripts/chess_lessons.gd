@@ -1,5 +1,6 @@
 extends VBoxContainer
 const Rules=preload("res://scripts/chess_rules.gd")
+const ROLES=["p","r","b","n","q","k","k","r","n","q","n","p","p","r","n","k","p","k","q"]
 const LESSONS=[
  {"title":"1 · Pawn (प्यादा)","text":"Pawns move one square forward. From their starting square they may move two if both squares are empty. They capture one square diagonally forward, never straight ahead. On the last rank, promote to a queen, rook, bishop or knight. En passant is a special capture available immediately after an adjacent enemy pawn advances two squares.","fen":"k7/8/8/8/8/3p4/4P3/7K w - - 0 1","from":12,"targets":[20,28,19],"task":"Tap e2, then try a highlighted advance or the capture on d3."},
  {"title":"2 · Rook (हाथी)","text":"The Haathi moves any number of squares along a rank or file: horizontally or vertically. It cannot jump over another piece. Capture an enemy by landing on its square.","fen":"k7/8/8/8/3R4/8/8/7K w - - 0 1","from":27,"targets":[],"task":"Tap d4 and try any highlighted straight move."},
@@ -17,8 +18,9 @@ const LESSONS=[
 {"title": "14 · Remove the attacker", "text": "Sometimes the safest defence is to capture the attacking piece.", "fen": "6k1/8/8/4p3/3N4/8/8/4R1K1 w - - 0 1", "from": 4, "targets": [36], "task": "Keep the knight on d4. Remove its attacker."},
 {"title": "15 · Keep your defender", "text": "Before moving a defender, ask what it will leave behind.", "fen": "6k1/8/8/8/B6r/8/8/RN4K1 w - - 0 1", "from": 1, "targets": [18, 11], "task": "Develop your knight. Keep the bishop defended."},
 {"title": "16 · Piece safety challenge", "text": "Solve at least four of five new positions independently.", "fen": "6k1/8/8/8/B6r/8/8/RN4K1 w - - 0 1", "from": 1, "targets": [18, 11], "task": "Develop your knight. Keep the bishop defended."},
-{"title":"17 · Meet your army","text":"Count your army and compare trades.","fen":"","from":8,"targets":[],"task":"Tap a pawn."},
-{"title":"18 · The three stages","text":"Explore the opening, middlegame and endgame.","fen":"","from":1,"targets":[],"task":"Find a knight."}
+{"title":"Army · Meet your army","text":"Count your army and compare trades.","fen":"","from":8,"targets":[],"task":"Tap a pawn."},
+{"title":"Game · The three stages","text":"Explore the opening, middlegame and endgame.","fen":"","from":1,"targets":[],"task":"Find a knight."},
+{"title":"Start · Board setup","text":"Read the squares and find where each piece starts.","fen":"","from":0,"targets":[],"task":"Tap a1."}
 ]
 var available: Array[int]=[0,1,2,3,4,5,6,7,8,9]
 var rules

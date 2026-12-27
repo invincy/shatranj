@@ -6,9 +6,9 @@ const Mate=preload("res://scripts/checkmate_story.gd")
 var story=Mate.new()
 const Safety=preload("res://scripts/piece_safety.gd")
 var safety=Safety.new()
-var language_button:Button
 var hint_button:Button
 var voice_status:Label
+var study_action:Label
 var voice_mute:Button
 var app
 const LessonCard=preload("res://scripts/lesson_card.gd")
@@ -71,7 +71,8 @@ func _ready():
  var empty_notation:Array[String]=[]
  app.notation=empty_notation;app.last_move={};app.facing_by_square={};app.cinematic=false;app.flipped=false
  available=[0,1,2,3,4,5] if category=="basics" and start_index!=6 else ([10,11,12,13,14,15] if category=="safety" else [6,7,8,9])
- if category=="study":available=[16,17]
+ story.language=app.academy.language
+ if category=="study":available=app.academy.STUDY_ORDER.duplicate()
  panel=LessonCard.new();panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);panel.anchor_left=.72;panel.offset_left=10;panel.offset_right=-12;panel.offset_top=24;panel.offset_bottom=-24;add_child(panel)
  panel.add_theme_stylebox_override("panel",app._style(Color("0e2724fa"),Color("9b804f"),10))
  var outer:=VBoxContainer.new();outer.add_theme_constant_override("separation",8);panel.add_child(outer)
@@ -88,12 +89,13 @@ func _ready():
  picker.get_popup().add_theme_constant_override("v_separation",18)
  picker.add_theme_font_override("font",Labels.FONT);picker.get_popup().add_theme_font_override("font",Labels.FONT)
  for i in available:
-  var role=["p","r","b","n","q","k","k","r","n","q","n","p","p","r","n","k","p","k"][i]
+  var role=Lessons.ROLES[i]
   picker.add_icon_item(load("res://assets/icons/"+role+".svg"),Lessons.LESSONS[i].title,i)
  picker.add_theme_constant_override("icon_max_width",22)
  picker.item_selected.connect(func(item):load_lesson(picker.get_item_id(item)));top_bar=HBoxContainer.new();top_bar.add_theme_constant_override("separation",8);add_child(top_bar)
  hint_button=app._button("Hint",func():
-  if index>=10:safety.hint(self)
+  if index>=16:study.hint(self)
+  elif index>=10:safety.hint(self)
   else:story.hint=true;feedback.text="Try b7. Your king guards that square.")
  top_bar.add_child(hint_button)
  picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL;top_bar.add_child(picker)
@@ -103,6 +105,7 @@ func _ready():
  instruction_stage=label("",13);instruction_stage.add_theme_font_override("font",Labels.display_font())
  instruction_stage.add_theme_color_override("font_color",Hud.GOLD);box.add_child(instruction_stage)
  feedback=label("",16);box.add_child(feedback)
+ study_action=label("",15);study_action.add_theme_color_override("font_color",Hud.JADE);study_action.hide();box.add_child(study_action)
  progress=label("",12);progress.visible=false;box.add_child(progress)
  voice=LessonVoice.new();voice.sound=app.sound;add_child(voice)
  voice_status=label("Hinglish narration",12);voice_status.modulate.a=.7;voice_status.visible=false;box.add_child(voice_status)
@@ -119,15 +122,12 @@ func _ready():
  outer.add_child(continue_prompt)
  next_button=continue_prompt
  toolbar=HBoxContainer.new();toolbar.add_theme_constant_override("separation",2);outer.add_child(toolbar)
- language_button=Button.new();language_button.custom_minimum_size=Vector2(44,48);language_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;language_button.tooltip_text="Change lesson language";toolbar.add_child(language_button)
- Hud.tool(language_button);language_button.add_theme_color_override("font_color",Hud.GOLD)
- language_button.pressed.connect(func():
-  if app.busy:return
-  story.language="gu" if story.language=="hi" else "hi";load_lesson(index))
  toolbar.add_child(toolbar_button("list","Lessons","Choose another lesson",app._show_academy))
- toolbar.add_child(toolbar_button("replay","Replay","Replay this lesson",func():load_lesson(index)))
+ toolbar.add_child(toolbar_button("replay","Replay","Replay this step" if category=="study" else "Replay this lesson",replay_lesson))
  voice_mute=toolbar_button("sound","Voice","Mute narration",func():pass);voice_mute.toggle_mode=true;voice_mute.button_pressed=LessonVoice.muted;toolbar.add_child(voice_mute)
  voice_mute.toggled.connect(func(value):voice.set_muted(value);voice_mute.get_meta("image").texture=load("res://assets/ui/tutorial-"+("muted" if value else "sound")+".svg");voice_mute.tooltip_text="Unmute narration" if value else "Mute narration")
+ voice_mute.toggled.connect(func(value):
+  if not value and index>=16:study.replay(self))
  voice_mute.get_meta("image").texture=load("res://assets/ui/tutorial-"+("muted" if LessonVoice.muted else "sound")+".svg")
  var more=MenuButton.new();style_tool(more,"view","View");more.tooltip_text="Board view and zoom";toolbar.add_child(more)
  more.get_popup().add_item("Zoom in",0);more.get_popup().add_item("Zoom out",1)
@@ -135,6 +135,10 @@ func _ready():
  tutorial_badges=preload("res://scripts/piece_badges.gd").new();tutorial_badges.game_view=app;tutorial_badges.tutorial=true;tutorial_badges.enabled=false;tutorial_badges.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(tutorial_badges)
  guidance=preload("res://scripts/tutorial_guidance.gd").new();guidance.training=self;add_child(guidance)
  load_lesson(start_index if start_index in available else (7 if category=="tactics" else available[0]))
+func replay_lesson():
+ if index>=16:study.replay(self)
+ else:load_lesson(index)
+
 func layout():
  if not panel:return
  var size:=get_viewport().get_visible_rect().size
@@ -142,11 +146,16 @@ func layout():
  if top_bar:app.mobile_layout.rect(top_bar,Vector2(10,10),Vector2(size.x-20,48))
  app.camera.keep_aspect=Camera3D.KEEP_WIDTH if portrait else Camera3D.KEEP_HEIGHT
  var text_size:=15 if size.x<370 or size.y<370 else (17 if size.x>=1000 else 16)
+ if index>=16:
+  text_size=14 if minf(size.x,size.y)<365 else (17 if size.x>1000 else 15)
+  instruction_stage.add_theme_font_size_override("font_size",text_size+3)
+  study_action.add_theme_font_size_override("font_size",text_size)
  feedback.add_theme_font_size_override("font_size",text_size)
  feedback.add_theme_constant_override("line_spacing",0)
  fit_picker()
  if portrait:
   var panel_height:float=clampf(size.y*.28,222 if size.x<370 and size.y>=635 and index<10 else 200,256)+(52 if complete or index in range(10,16) else 0)
+  if index>=16:panel_height=clampf(size.y*.31,241,275)+(48 if complete else 0)
   var panel_top:float=size.y-panel_height-10
   app.mobile_layout.rect(app.board_container,Vector2(0,66),Vector2(size.x,panel_top-60))
   app.mobile_layout.rect(panel,Vector2(10,panel_top),Vector2(size.x-20,panel_height))
@@ -160,11 +169,12 @@ func layout():
  panel.queue_redraw()
  lesson_scroll.size_flags_vertical=Control.SIZE_FILL
  lesson_scroll.custom_minimum_size.y=0
- if portrait_view and index<10:
+ if portrait_view and (index<10 or (index>=16 and portrait_view.visible)):
   # A tall, wide sidebar can stack the sculpt below the text. On phones,
   # keep the text and character side by side to leave room for the board.
   var stacked:bool=not portrait and panel.size.y>=492
   var portrait_width:float=minf(panel.size.x-44.0,334.0) if stacked else clampf(panel.size.x*.46,138,190)
+  if index>=16 and not stacked:portrait_width=clampf(panel.size.x*.38,96,190)
   var controls_height:=146 if complete else 94
   var ceiling:=0.0
   if stacked:
@@ -172,18 +182,19 @@ func layout():
    lesson_scroll.custom_minimum_size.y=clampf(panel.size.y*.245,124.0,180.0)
    ceiling=lesson_scroll.custom_minimum_size.y+28
   var portrait_height:float=minf(portrait_width*2.2,panel.size.y-controls_height-ceiling+(58 if portrait else 0))
+  if index>=16 and portrait:portrait_height=minf(portrait_height,panel.size.y-controls_height+clampf((app.board_container.size.y-size.x)*.5,0,34))
   var left:float=(panel.size.x-portrait_width)*.5 if stacked else panel.size.x-portrait_width-4
   panel.portrait_width=portrait_width
   panel.portrait_floor=panel.size.y-controls_height
   panel.portrait_center=Vector2(left+portrait_width*.5,panel.portrait_floor-portrait_height*.46)
   portrait_space.custom_minimum_size.x=0 if stacked else portrait_width-12
   portrait_view.foot_anchor_y=panel.position.y+panel.size.y-controls_height
-  portrait_view.head_ceiling=panel.position.y-32 if portrait else INF
+  portrait_view.head_ceiling=panel.position.y-32 if portrait and index<16 else INF
   app.mobile_layout.rect(portrait_view,Vector2(panel.position.x+left,portrait_view.foot_anchor_y-portrait_height*.96),Vector2(portrait_width,portrait_height))
   portrait_view.frame_model()
   ground_portrait()
  if tutorial_badges:app.mobile_layout.rect(tutorial_badges,app.board_container.position,app.board_container.size)
- if not app.busy and not shot_active and phase in ["practice","complete","explore"]:fit_board(74.0 if index>=10 else 78.0)
+ if not app.busy and not shot_active and phase in ["practice","complete","explore"]:fit_board(83.0 if index>=16 else (74.0 if index>=10 else 78.0))
 func ground_portrait():
  # Wide animals sometimes lift higher in the frame. Ground their base where
  # the portrait camera projects it, independently of the instruction text.
@@ -230,14 +241,12 @@ func load_lesson(value:int):
  shot_history.clear()
  app._marker(lesson.from,app.GOLD,false)
  var display:String=lesson.title.split(" · ")[1]
- var role=["p","r","b","n","q","k","k","r","n","q","n","p","p","r","n","k","p","k"][index]
+ var role=Lessons.ROLES[index]
  var title:String="[img=20x20]res://assets/icons/"+role+".svg[/img] "+Labels.format_name(display)
  picker_caption.text=title;picker.text="";picker.icon=null
  portrait_view.show_piece(str(app.game.board[lesson.from]),lesson.from)
  ground_portrait()
- language_button.visible=index==9
  if index==9:
-  language_button.text="GU" if story.language=="hi" else "HI"
   progress.text=str(app.academy.count(available))+" / "+str(available.size())+" completed"
   story.start(self);return
  feedback.text=DEMO_CAPTIONS[index]
@@ -379,6 +388,10 @@ func narration_time()->float:
  return voice.timeline_time(lesson_elapsed) if voice else lesson_elapsed
 func _process(delta:float):
  lesson_elapsed+=delta
+ if index>=16:
+  if phase in ["explore","complete"]:study.update(self,delta)
+  progress.visible=app.academy.save_failed
+  return
  if previous_feedback!=feedback.text:
   previous_feedback=feedback.text
   lesson_scroll.scroll_vertical=0
@@ -440,7 +453,7 @@ func style_tool(button:Button,symbol:String,caption:String):
  button.custom_minimum_size=Vector2(44,50);button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;button.accessibility_name=caption;Hud.tool(button)
  var box=VBoxContainer.new();box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);box.offset_top=5;box.offset_bottom=-3;box.mouse_filter=Control.MOUSE_FILTER_IGNORE;box.add_theme_constant_override("separation",2);button.add_child(box)
  var image=TextureRect.new();image.texture=load("res://assets/ui/tutorial-"+symbol+".svg");image.custom_minimum_size=Vector2(22,22);image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;image.size_flags_horizontal=Control.SIZE_SHRINK_CENTER;image.mouse_filter=Control.MOUSE_FILTER_IGNORE;box.add_child(image);button.set_meta("image",image)
- var name=label(caption,11);name.autowrap_mode=TextServer.AUTOWRAP_OFF;name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;name.mouse_filter=Control.MOUSE_FILTER_IGNORE;box.add_child(name)
+ var name=label(caption,11);name.autowrap_mode=TextServer.AUTOWRAP_OFF;name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;name.mouse_filter=Control.MOUSE_FILTER_IGNORE;box.add_child(name);button.set_meta("caption",name)
 func toolbar_button(symbol:String,caption:String,tip:String,callback:Callable)->Button:
  var button=Button.new();style_tool(button,symbol,caption);button.tooltip_text=tip;button.pressed.connect(callback);return button
 func fit_board(tilt:float):
@@ -448,7 +461,11 @@ func fit_board(tilt:float):
  var portrait=get_viewport().get_visible_rect().size.y>get_viewport().get_visible_rect().size.x
  var tangent=tan(deg_to_rad(app.camera.fov*.5))
  var d=4.69/(tangent*.94)+4.69*cos(deg_to_rad(tilt))
- if not portrait:d=maxf(d,13.0)
+ if index>=16:
+  var area:Vector2=app.board_container.size
+  var aspect=area.y/maxf(area.x,1.0) if portrait else area.x/maxf(area.y,1.0)
+  d/=clampf(aspect,.25,1.0)
+ elif not portrait:d=maxf(d,13.0)
  app.camera.v_offset=0;app._set_view(0,tilt,d)
  board_v_offset=0.0
  if index>=10:return

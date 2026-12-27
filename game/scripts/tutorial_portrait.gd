@@ -55,8 +55,13 @@ func frame_model():
   position.y=foot_anchor_y-size.y*.96
   var head:Vector2=camera.unproject_position(camera.global_transform*Vector3(0,upper.y,-1))*size/Vector2(viewport3d.size)
   if is_finite(head_ceiling):position.y-=maxf(0.0,position.y+head.y-head_ceiling)
+var study_mode:=false
 func _process(delta:float):
- if not is_instance_valid(model):return
+ if not visible or not is_instance_valid(model):return
+ if study_mode:
+  cycle+=delta
+  model.rotation.y=.15+.22*sin(cycle*.65)
+  return
  var previous=cycle
  cycle+=delta*PREVIEW_SPEED
  if cycle>12.0:cycle=0;app._animate(model,"idle",.7*PREVIEW_SPEED)

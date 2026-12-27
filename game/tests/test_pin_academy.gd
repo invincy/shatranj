@@ -6,7 +6,7 @@ func snap(name:String):
 func run():
  var app=load("res://scripts/main.gd").new();app.intro_enabled=false;app.academy.path="user://pin-academy-qa.cfg";root.add_child(app);await process_frame
  root.size=Vector2i(414,896)
- app.academy.completed={0:true,1:true}
+ app.academy.completed={18:true,16:true,17:true,0:true,1:true}
  app._show_home();var menu=app.home_menu
  menu.action_buttons[0].pressed.emit()
  assert(menu.screen=="learn" and app.home_active and not is_instance_valid(app.training))
@@ -40,7 +40,7 @@ func run():
  deadline=Time.get_ticks_msec()+40000
  while t.phase!="practice" and Time.get_ticks_msec()<deadline:await process_frame
  assert(t.phase=="practice" and app.game.fen()==fen and not t.voice.player.stream_paused)
- assert(app.academy.completed.size()==2)
+ assert(app.academy.completed.size()==5)
  await snap("practice")
  t.tap(12);t.tap(11);assert(app.game.fen()==fen and not app.busy)
  t.tap(60)

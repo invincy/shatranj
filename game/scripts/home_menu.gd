@@ -27,7 +27,7 @@ var settings:Button
 var action_buttons:Array[Button]=[]
 var academy_groups:Dictionary={}
 var academy_headers:Dictionary={}
-var academy_open:="Basics"
+var academy_open:="Know your army"
 func _ready():
  layer=12
  visibility_changed.connect(sync_install_control)
@@ -234,16 +234,49 @@ func confirm_new():
 func show_learn():
  screen="learn";clear();text("Royal Academy",38)
  text(str(app.academy.completed.size())+" of "+str(app.academy.lesson_count())+" lessons completed",14)
+ narration_selector()
  var next:int=app.academy.next_lesson()
  if app.academy.completed.size()<app.academy.lesson_count():
   var resume=academy_row("Continue learning" if not app.academy.completed.is_empty() else "Start learning",continue_learning,"learn",content)
   resume.tooltip_text=preload("res://scripts/chess_lessons.gd").LESSONS[next].title
+ academy_section("Know your army","Board setup, values and stages",app.academy.STUDY_ORDER,"basics")
  academy_section("Basics","How pieces move",[0,1,2,3,4,5],"basics")
- academy_section("Know your army","Piece values and game stages",[16,17],"basics")
  academy_section("Intermediate","Castling, tactics and mate",[6,7,8,9],"tactics")
  academy_section("Stop Losing Pieces","Five lessons + challenge",[10,11,12,13,14,15],"tactics")
  academy_section("Advanced","Strategy & endgames",[],"opening")
  layout()
+func narration_selector():
+ var hud=preload("res://scripts/royal_hud.gd")
+ var panel=VBoxContainer.new();panel.name="Narration";content.add_child(panel)
+ var row=HBoxContainer.new();row.name="Choices";panel.add_child(row)
+ row.add_theme_constant_override("separation",7)
+ row.add_child(app._label("Narration",14,hud.GOLD))
+ var group=ButtonGroup.new()
+ for code in ["hi","gu"]:
+  var choice=Button.new()
+  choice.name=code
+  choice.text="Hindi" if code=="hi" else "Gujarati"
+  choice.accessibility_name=choice.text+" narration"
+  choice.toggle_mode=true
+  choice.button_group=group
+  choice.button_pressed=app.academy.language==code
+  choice.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+  choice.mouse_filter=Control.MOUSE_FILTER_PASS
+  choice.custom_minimum_size.y=44
+  choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  choice.add_theme_font_size_override("font_size",15)
+  choice.add_theme_stylebox_override("normal",hud.surface(hud.INK,Color("947545")))
+  choice.add_theme_stylebox_override("hover",hud.surface(Color("285046"),hud.GOLD))
+  choice.add_theme_stylebox_override("focus",hud.surface(Color.TRANSPARENT,hud.IVORY))
+  choice.add_theme_color_override("font_color",hud.IVORY)
+  for state in ["pressed","hover_pressed"]:
+   choice.add_theme_stylebox_override(state,hud.surface(hud.GOLD,hud.IVORY))
+   choice.add_theme_color_override("font_"+state+"_color",hud.INK)
+  choice.pressed.connect(app.academy.set_language.bind(code))
+  row.add_child(choice)
+ var note=app._label("Know your army uses your device voice. Moves, castling, pins and forks use Hinglish.",12,Color("b9ccc4"))
+ note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ panel.add_child(note)
 func academy_row(caption:String,callback:Callable,icon:String,parent:VBoxContainer)->Button:
  var row=Button.new();row.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS;row.text=caption;row.alignment=HORIZONTAL_ALIGNMENT_LEFT
  row.custom_minimum_size.y=52;row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -284,10 +317,10 @@ func academy_section(title:String,subtitle:String,indices:Array,icon:String):
  var divider=HSeparator.new();divider.modulate.a=.2;group.add_child(divider)
  var lessons_box=VBoxContainer.new();lessons_box.add_theme_constant_override("separation",0);group.add_child(lessons_box)
  academy_groups[title]=lessons_box;academy_headers[title]=header;header.set_meta("arrow",arrow)
- var lessons=preload("res://scripts/chess_lessons.gd").LESSONS
+ var lessons=preload("res://scripts/chess_lessons.gd")
  for index in indices:
-  var role=["p","r","b","n","q","k","k","r","n","q","n","p","p","r","n","k","p","k"][index]
-  var caption=lessons[index].title.split(" · ")[1]
+  var role=lessons.ROLES[index]
+  var caption=lessons.LESSONS[index].title.split(" · ")[1]
   var lesson_row=academy_row(caption+("  ✓" if app.academy.completed.has(index) else ""),open_lesson.bind(index),"piece:"+role,lessons_box)
   lesson_row.set_meta("lesson_index",index);lesson_row.tooltip_text=caption
  if indices.is_empty():
@@ -320,7 +353,7 @@ func show_progress():
  screen="progress";clear();text("Your academy record",38)
  text(str(app.academy.xp())+" XP · "+str(app.academy.completed.size())+" of "+str(app.academy.lesson_count())+" exercises",22)
  var meter=ProgressBar.new();meter.max_value=app.academy.lesson_count();meter.value=app.academy.completed.size();meter.show_percentage=false;meter.custom_minimum_size.y=8;content.add_child(meter)
- for row in [["Recruit (पदाति) · movement",[0,1,2,3,4,5]],["Cavalry (अश्वारोही) · castling",[6]],["Warrior (योद्धा) · tactics",[7,8]],["Winning the game",[9]],["Know your army",[16,17]],["Stop Losing Pieces",[10,11,12,13,14,15]]]:
+ for row in [["Recruit (पदाति) · movement",[0,1,2,3,4,5]],["Cavalry (अश्वारोही) · castling",[6]],["Warrior (योद्धा) · tactics",[7,8]],["Winning the game",[9]],["Know your army",app.academy.STUDY_ORDER],["Stop Losing Pieces",[10,11,12,13,14,15]]]:
   var count:int=app.academy.count(row[1]);text(row[0]+"  "+str(count)+"/"+str(row[1].size()),18)
  text("Achievements",22)
  for item in [["First command",app.academy.completed.size()>0],["Know your army",app.academy.count([0,1,2,3,4,5])==6],["Tactical eye",app.academy.count([7,8])==2]]:

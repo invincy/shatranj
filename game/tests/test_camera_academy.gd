@@ -16,10 +16,14 @@ func run():
   app.queue_free();await frames();print("CAMERA_EXIT failures=",failures);quit(failures);return
  app._show_academy();await frames()
  var menu=app.home_menu
+ check(menu.academy_groups["Know your army"].visible,"Board setup starts expanded")
+ menu.toggle_academy("Basics")
  for size in [Vector2i(320,640),Vector2i(414,896),Vector2i(896,414),Vector2i(1280,800)]:
   root.size=size;menu.layout();await frames()
   check(menu.scroll.get_global_rect().end.y<=size.y,"Academy scroll viewport stays on screen "+str(size))
-  check(menu.academy_groups.Basics.visible,"Basics starts expanded")
+  var choices=menu.content.get_node("Narration/Choices")
+  check(choices.get_global_rect().end.x<=size.x and choices.size.y>=44,"Narration buttons fit "+str(size))
+  check(menu.academy_groups.Basics.visible,"Basics can be expanded")
   check(menu.academy_groups.Basics.get_child_count()==6,"Six Basics lessons")
   check(not menu.academy_groups.Intermediate.visible,"Intermediate starts collapsed")
   for row in menu.academy_groups.Basics.get_children():
@@ -36,9 +40,12 @@ func run():
    menu.scroll.scroll_vertical=0
    await frames() # Flush layout before measuring the wheel input target.
    check(menu.scroll.get_v_scroll_bar().max_value>=menu.content.get_combined_minimum_size().y,"Expanded lesson list refreshes its scroll range")
+   menu.scroll.ensure_control_visible(menu.academy_headers.Basics)
+   await frames()
+   var previous_scroll=menu.scroll.scroll_vertical
    var wheel=InputEventMouseButton.new();wheel.button_index=MOUSE_BUTTON_WHEEL_DOWN;wheel.pressed=true;wheel.factor=5.0;wheel.position=menu.academy_headers.Basics.get_global_rect().get_center()
    root.push_input(wheel);await frames()
-   check(menu.scroll.scroll_vertical>0,"Academy scrolls over lesson rows "+str(size))
+   check(menu.scroll.scroll_vertical>previous_scroll,"Academy scrolls over lesson rows "+str(size))
   print("PASS Academy layout ",size)
  if "--academy-layout-only" in OS.get_cmdline_user_args():
   app.queue_free();await frames();print("ACADEMY_LAYOUT failures=",failures);quit(failures);return

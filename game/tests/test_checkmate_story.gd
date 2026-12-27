@@ -11,12 +11,16 @@ func run():
  root.add_child(app)
  await process_frame
  var original=app.game
- app._begin_training("tactics",9)
- var t=app.training
- t.set_process(false)
+ app._show_academy()
  for language in ["hi","gu"]:
-  if language=="gu":t.language_button.pressed.emit()
-  check(t.story.language==language and t.voice.player.playing,"recording starts: "+language)
+  var choice=app.home_menu.content.get_node("Narration/Choices/"+language)
+  choice.button_pressed=true;choice.pressed.emit()
+  app.home_menu.open_lesson(9)
+  var t=app.training
+  t.set_process(false)
+  var folder="hindi" if language=="hi" else "gujarati"
+  var expected="res://assets/audio/narration-1_1/"+folder+"/10_checkmate.mp3"
+  check(t.story.language==language and t.voice.player.playing and t.voice.player.stream.resource_path==expected,"Academy choice starts checkmate recording: "+language)
   t.voice.stop()
   for i in range(9):
    t.lesson_elapsed=t.voice.wall_seconds(40.0)
@@ -31,7 +35,8 @@ func run():
   t.tap(49)
   while app.busy:await process_frame
   check(t.complete and t.continue_prompt.visible and app.game.outcome()=="checkmate","solve and finish")
+  app._show_academy();await process_frame
+  check(app.game==original,"restore match")
  app._show_home()
- check(app.game==original,"restore match")
  app.queue_free();await process_frame
  quit(failures)
